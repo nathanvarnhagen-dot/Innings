@@ -533,8 +533,8 @@ function _hsRender() {
 
 
 // ══ v7.105.0: THE BOARD, THE TEAM LENS AND THE RAIL'S OPTIONS ══════════════
-// v7.111.0: ranked by career (the feed's order: /api/mlb?mode=hotstove sorts `fas` by a career
-// score); the card still shows last season only — the full career is a tap away.
+// v7.112.0: ranked by last season's OPS+ / ERA+ (the feed's order: /api/mlb?mode=hotstove sorts `fas`
+// and gives each player `plus` + `plusKind`), weighted by how much he played; the card says the number.
 // The Board: every free agent still unsigned, ranked, on a glass card lit
 // from the corner in his last team's color — where you and your friends say
 // he signs, Pick, and vs (compare). All / SP / RP / C / IF / OF narrows it;
@@ -924,12 +924,13 @@ function _hsBoardItem(p, rank) {
   var ag = _hsAgreed(p.id), last = _hsPkLook(p.lastTeam), to = ag ? _hsPkLook(ag.teamId) : null, L = to || last;
   var all = _hsPicksFor(p.id), mine = _hsMyPick(p.id), friends = all.filter(function (x) { return x.name !== 'You'; }).length;
   var pk = mine ? 'You: ' + mine + (friends ? ' · ' + friends + (friends === 1 ? ' friend in' : ' friends in') : '') : friends ? friends + (friends === 1 ? ' friend picked' : ' friends picked') : 'No picks yet';
-  var note = ag ? [ag.date ? 'Reported ' + _hsShortDay(ag.date) : 'Reported', ag.terms, 'not official yet'].filter(Boolean).join(' · ') : (last.ab ? 'Last with ' + last.ab : '');
+  var plus = p.plus != null && p.plusKind ? p.plus + ' ' + p.plusKind : '';
+  var note = ag ? [ag.date ? 'Reported ' + _hsShortDay(ag.date) : 'Reported', ag.terms, 'not official yet'].filter(Boolean).join(' · ') : [last.ab ? 'Last with ' + last.ab : '', plus].filter(Boolean).join(' · ');
   return {
     id: p.id, name: p.name, pos: _hsRole(p), age: p.age, chip: ag && last.ab ? last.ab + ' → ' + to.ab : (ag ? to.ab : last.ab), chipBg: L.bg, chipFg: L.fg, tint: L.tint,
     tag: ag ? 'AGREED · ' + to.ab : 'UNSIGNED', tagKind: ag ? 'gold' : '', big: rank, note: note, noteGold: !!ag, foot: HS_PICKS ? pk : '',
     btns: (ag || !HS_PICKS ? '' : '<button type="button" aria-label="' + _hsE('Where does ' + p.name + ' sign?') + '" onclick="hsTeams(' + p.id + ')">' + (mine ? 'Change' : 'Pick') + '</button>') + _hsVsBtn(p),
-    line: _hsLine(p), short: ag ? 'AGREED ' + to.ab : '', shortKind: ag ? 'gold' : '', rowChip: last.ab || '—', rowBg: last.bg, rowFg: last.fg, basic: _hsBasic(p)
+    line: plus || _hsLine(p), short: ag ? 'AGREED ' + to.ab : '', shortKind: ag ? 'gold' : '', rowChip: last.ab || '—', rowBg: last.bg, rowFg: last.fg, basic: _hsBasic(p)
   };
 }
 // every player who moved, newest first, the week's biggest move on top; a player shows once (his latest move)
@@ -1045,6 +1046,13 @@ function _hsRosterHtml(tid, ab, tally, under) {
     return { id: p.id, name: p.name, pos: p.pos, chip: p.jersey ? '#' + p.jersey : L.ab, chipBg: L.bg, chipFg: L.fg, tint: L.tint,
       tag: isNew ? 'NEW' : '40-MAN', tagKind: isNew ? 'green' : '', big: p.jersey || '', note: isNew ? 'Joined this offseason' : 'On the ' + ab + ' roster', foot: '',
       btns: _hsVsBtn(fake), short: isNew ? 'NEW' : '', shortKind: 'green', rowChip: p.jersey ? '#' + p.jersey : (p.pos || L.ab), rowBg: L.bg, rowFg: L.fg };
+  });
+  // v7.112.0: a free agent with a reported deal here shows on this roster too, gold Agreed tag and all
+  var D = H.data, off = H.off;
+  if (D && off && off.agreed) off.agreed.forEach(function (a) {
+    if (+a.teamId !== +tid || !_hsAgreed(a.id)) return;
+    var fp = _hsP(a.id);
+    if (fp && _hsPosOk(fp, H.pos)) items.push(_hsBoardItem(fp, ''));
   });
   if (!items.length) return '<div class="hs-list"><div class="hs-empty">Nobody on the ' + _hsE(ab) + ' roster at that spot.</div></div>' + (under || '');
   return pkHtml('hsr:' + tid + ':' + (H.pos || 'all'), items, { rows: true, limit: 12, label: ab + ' roster', open: _hsPkOpen, under: under || '' });

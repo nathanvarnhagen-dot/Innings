@@ -11,7 +11,150 @@
    "teamId": 147,
    "terms": "3 yr, $45M",
    "date": "2026-11-29",
-   "source": "ESPN / MLB.com reports; pending a physical"
+   "source": "ESPN, MLB.com"
+  },
+  {
+   "id": 662139,
+   "name": "Daulton Varsho",
+   "teamId": 143,
+   "terms": "1 yr, $12M",
+   "date": "2026-11-30",
+   "source": "CBS Sports, NBC Sports"
+  },
+  {
+   "id": 650402,
+   "name": "Gleyber Torres",
+   "teamId": 143,
+   "terms": "1 yr, $12M",
+   "date": "2026-11-30",
+   "source": "CBS Sports, NBC Sports"
+  },
+  {
+   "id": 605280,
+   "name": "Clay Holmes",
+   "teamId": 119,
+   "terms": "2 yr, $34M",
+   "date": "2026-11-30",
+   "source": "NBC Sports"
+  },
+  {
+   "id": 571510,
+   "name": "Matthew Boyd",
+   "teamId": 139,
+   "terms": "1 yr, $13M",
+   "date": "2026-11-30",
+   "source": "ESPN via CBS Sports"
+  },
+  {
+   "id": 621112,
+   "name": "Paul Blackburn",
+   "teamId": 147,
+   "terms": "2 yr, $12M",
+   "date": "2026-11-30",
+   "source": "ESPN via CBS Sports"
+  },
+  {
+   "id": 595345,
+   "name": "Steven Okert",
+   "teamId": 142,
+   "terms": "1 yr, $7M",
+   "date": "2026-11-30",
+   "source": "NBC Sports"
+  },
+  {
+   "id": 643396,
+   "name": "Isiah Kiner-Falefa",
+   "teamId": 133,
+   "terms": "1 yr",
+   "date": "2026-11-30",
+   "source": "ESPN"
+  },
+  {
+   "id": 605488,
+   "name": "Jeffrey Springs",
+   "teamId": 139,
+   "terms": "1 yr, $4M",
+   "date": "2026-11-30",
+   "source": "The Athletic via CBS Sports"
+  },
+  {
+   "id": 664702,
+   "name": "Myles Straw",
+   "teamId": 118,
+   "date": "2026-11-30",
+   "source": "Sportsnet via CBS Sports"
+  },
+  {
+   "id": 676664,
+   "name": "JP Sears",
+   "teamId": 134,
+   "date": "2026-11-30",
+   "source": "CBS Sports"
+  },
+  {
+   "id": 642121,
+   "name": "Cole Sulser",
+   "teamId": 113,
+   "terms": "$1.25M",
+   "date": "2026-11-30",
+   "source": "CBS Sports"
+  },
+  {
+   "id": 657656,
+   "name": "Ramón Laureano",
+   "teamId": 143,
+   "terms": "1 yr, $10M",
+   "date": "2026-12-01",
+   "source": "CBS Sports"
+  },
+  {
+   "id": 545341,
+   "name": "Randal Grichuk",
+   "teamId": 146,
+   "terms": "1 yr, $5M",
+   "date": "2026-12-01",
+   "source": "ESPN, UPI"
+  },
+  {
+   "id": 650644,
+   "name": "Aaron Civale",
+   "teamId": 111,
+   "terms": "1 yr",
+   "date": "2026-12-01",
+   "source": "CBS Sports"
+  },
+  {
+   "id": 518886,
+   "name": "Craig Kimbrel",
+   "teamId": 118,
+   "date": "2026-12-01",
+   "source": "New York Post via MLB Trade Rumors"
+  },
+  {
+   "id": 642232,
+   "name": "Ryan Yarbrough",
+   "teamId": 112,
+   "terms": "1 yr",
+   "source": "Yahoo Sports"
+  },
+  {
+   "id": 545121,
+   "name": "Ildemaro Vargas",
+   "teamId": 146,
+   "source": "CBS Sports (terms and contract type not reported)"
+  },
+  {
+   "id": 660853,
+   "name": "Enyel De Los Santos",
+   "teamId": 113,
+   "source": "CBS Sports (terms and contract type not reported)"
+  },
+  {
+   "id": 623474,
+   "name": "Jimmy Herget",
+   "teamId": 113,
+   "source": "CBS Sports (terms and contract type not reported)"
   }
- ]
+ ],
+ "checked": "2026-12-01T13:30:00-08:00"
 }

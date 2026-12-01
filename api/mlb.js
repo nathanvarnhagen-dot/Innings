@@ -2871,20 +2871,6 @@ function _hsPerson(p) {
   o.score = Math.round(Math.max(pitcher ? 0 : (o.bat ? o.bat.pa : 0), o.pit ? _hsIp(o.pit.ip) * 3 : 0));
   return o;
 }
-// A career in one number, on the same scale for hitters and pitchers (roughly
-// runs above a replacement player): a hitter's plate appearances times how far
-// his career OPS sits above .620; a pitcher's innings times how far his ERA sits
-// under 5.00, plus a little for each save.
-function _hsCareerScore(p) {
-  const pos = (p.primaryPosition && p.primaryPosition.abbreviation) || null;
-  const h = _hsSplit(p, 'hitting'), pi = _hsSplit(p, 'pitching');
-  const hs = h && h.stat, ps = pi && pi.stat;
-  const bat = hs && hs.plateAppearances ? hs.plateAppearances * ((parseFloat(hs.ops) || 0) - 0.62) * 0.45 : 0;
-  const era = ps ? parseFloat(ps.era) : NaN;
-  const pit = ps && ps.inningsPitched && isFinite(era) ? _hsIp(ps.inningsPitched) / 9 * (5 - era) + (ps.saves || 0) * 0.3 : 0;
-  const v = pos === 'P' ? pit : pos === 'TWP' ? Math.max(bat, pit) : bat;
-  return Math.round(Math.max(0, v));
-}
 async function _hsFeed(today) {
   const y = +today.slice(0, 4), mo = +today.slice(5, 7);
   // the season these players just played: October through February belongs to the year it began in
@@ -2932,17 +2918,29 @@ async function _hsFeed(today) {
   const hyd = 'stats(group=[hitting,pitching],type=[season],season=' + season + ')';
   const got = await Promise.all(chunks.map(c => _tpGetJson(_CMP_API + '/people?personIds=' + c.join(',') + '&hydrate=' + encodeURIComponent(hyd))));
   got.forEach(j => ((j && j.people) || []).forEach(p => { people[p.id] = _hsPerson(p); }));
-  // v7.111.0: the Board ranks free agents by what they've done over a whole career, not by how much
-  // they played last season. Careers come in their own call so the season lines never depend on it.
+  // v7.112.0: the Board ranks free agents by last season's OPS+ (hitters) and ERA+ (pitchers) — 100 is
+  // league average, on one scale for both. Each is pulled toward 100 by how little he played (150 PA or
+  // 50 IP of league-average play added in), so a ten-inning cameo doesn't top the list. These are the same
+  // league-relative figures Compare shows (not park-adjusted). No league averages → last season's playing
+  // time, as before.
   const faIds = Object.keys(lastBy).filter(id => lastBy[id].kind === 'fa' && people[id]);
-  const cChunks = [];
-  for (let i = 0; i < faIds.length; i += 50) cChunks.push(faIds.slice(i, i + 50));
-  const cHyd = 'stats(group=[hitting,pitching],type=[career])';
-  const cGot = await Promise.all(cChunks.map(c => _tpGetJson(_CMP_API + '/people?personIds=' + c.join(',') + '&hydrate=' + encodeURIComponent(cHyd))));
-  let careers = 0;
-  cGot.forEach(j => ((j && j.people) || []).forEach(p => { if (people[p.id]) { people[p.id].cs = _hsCareerScore(p); if (people[p.id].cs > 0) careers++; } }));
-  const rank = careers >= Math.min(10, faIds.length) ? (id => people[id].cs || 0) : (id => people[id].score); // MLB didn't send careers: last season's playing time, as before
-  const fas = faIds.sort((a, b) => rank(b) - rank(a) || people[b].score - people[a].score).slice(0, 150).map(Number); // v7.105.0: the Board shows them all, by position and by team
+  const [lgH, lgP] = await Promise.all([_cmpLeague(season, false, 'hitting').catch(() => null), _cmpLeague(season, false, 'pitching').catch(() => null)]);
+  let plusOk = 0;
+  if (lgH && lgH.obp && lgH.slg && lgP && lgP.era) {
+    Object.keys(people).forEach(id => {
+      const o = people[id], pitcher = o.pos === 'P' || (o.pos === 'TWP' && o.pit && !o.bat);
+      if (pitcher && o.pit) {
+        const ip = _hsIp(o.pit.ip), era = parseFloat(o.pit.era);
+        if (ip > 0 && isFinite(era)) { o.plus = Math.round(Math.min(400, era > 0 ? 100 * lgP.era / era : 400)); o.plusKind = 'ERA+'; o.rk = 100 + (o.plus - 100) * ip / (ip + 50); }
+      } else if (!pitcher && o.bat && o.bat.pa > 0) {
+        const obp = parseFloat(o.bat.obp), slg = parseFloat(o.bat.slg);
+        if (isFinite(obp) && isFinite(slg)) { o.plus = Math.round(100 * (obp / lgH.obp + slg / lgH.slg - 1)); o.plusKind = 'OPS+'; o.rk = 100 + (o.plus - 100) * o.bat.pa / (o.bat.pa + 150); }
+      }
+      if (o.rk != null) { o.rk = Math.round(o.rk * 10) / 10; plusOk++; }
+    });
+  }
+  const rank = plusOk >= Math.min(10, Math.ceil(faIds.length / 2)) ? (id => (people[id].rk != null ? people[id].rk : 0)) : (id => people[id].score);
+  const fas = faIds.sort((a, b) => rank(b) - rank(a) || people[b].score - people[a].score).slice(0, 150).map(Number);
   return { today: today, season: season, spring: spring, moves: moves.slice(0, 250), people: people, fas: fas };
 }
 async function _hsReplaces(teamId, pos, role, exclude, season) {

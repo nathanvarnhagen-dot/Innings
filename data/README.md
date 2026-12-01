@@ -59,7 +59,9 @@ Once the lockout is over and MLB's data is back, the folder can be deleted.
 Kept by hand. `agreed` lists deals that are reported but not official with
 MLB yet — `{ id, name, teamId, terms, date, source }`. The player stays on
 the Board with a gold "Agreed" tag until MLB's transaction log lists the
-signing, after which the entry is ignored (delete it then). `lockout`
+signing, after which the entry is ignored (delete it then). A player with a reported deal also
+shows on the roster tab of the club he's headed to. `checked` is when the
+list was last swept against the public free-agent trackers. `lockout`
 (`{ from, label, until? }`) puts the "Rosters frozen" line on the Board and
 the Hot Stove from that time on; remove it when the lockout ends.
 
