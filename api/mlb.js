@@ -8,7 +8,9 @@
 // v7.45.0: per game, the timestamps-list entry and feed stamp from the last full fetch (warm instances only)
 const _FEED_SEEN = global.__inningsFeedSeen || (global.__inningsFeedSeen = new Map());
 
-module.exports = async function handler(req, res) {
+// v7.108.0: the live handler; module.exports (bottom of the file) wraps it
+// with the lockout snapshot fallback.
+async function _liveHandler(req, res) {
   const mode = req.query.mode;
   // v5.91.0: Baseball Savant runs inside this function (see api/_savant.js)
   if (mode === 'savant') return savantHandler(req, res);
@@ -3134,3 +3136,185 @@ async function _probableLines(ids, season) {
   } catch (e) {}
   return out;
 }
+
+
+// ── LOCKOUT SNAPSHOT (v7.108.0) ───────────────────────────────────────────
+// MLB locked the players out on Dec 1, 2026 (11:59 pm ET) and scrubs player
+// information from its own sites while a lockout lasts. Before the deadline
+// a snapshot of what these modes answered was saved under data/lockout/
+// (scripts/lockout-snapshot.mjs, run by .github/workflows/lockout-snapshot.yml):
+//   index.json      when it was taken, every 40-man player and free agent
+//   control.json    { force: true } serves the snapshot first, live second
+//   team/<id>.json  mode=team     hotstove.json  mode=hotstove
+//   p/<id>.json     one player: { season, compare: { hitting, pitching }, career, savant }
+// Every request still goes to MLB first. Only when MLB's answer comes back
+// empty or broken is the saved one sent instead (marked `frozen`), so the
+// app goes back to live data by itself the day MLB's does.
+//   GET /api/mlb?mode=lockout — what the snapshot holds and whether MLB still answers.
+const _LK_MEM = global.__inningsLockout || (global.__inningsLockout = new Map());
+function _lkHost(req) { return req.headers['x-forwarded-host'] || req.headers.host; }
+async function _lkFile(host, path, ttl) {
+  const now = Date.now(), e = _LK_MEM.get(path);
+  if (e && now < e.exp) return e.v;
+  let v = null;
+  try {
+    const r = await fetch('https://' + host + '/data/lockout/' + path);
+    if (r.ok) v = await r.json();
+  } catch (err) { v = null; }
+  _LK_MEM.set(path, { v: v, exp: now + (v ? ttl : 60000) });
+  if (_LK_MEM.size > 300) _LK_MEM.delete(_LK_MEM.keys().next().value);
+  return v;
+}
+function _lkNum(v) { return /^\d+$/.test(String(v == null ? '' : v)); }
+// Which saved answer (if any) stands behind this request.
+function _lkWant(q) {
+  const mode = q.mode;
+  if (q.season || q.year) return null; // a specific past season isn't what was saved
+  if (mode === 'team' && _lkNum(q.teamId)) return { kind: 'team', file: 'team/' + q.teamId + '.json', pick: d => d };
+  if (mode === 'hotstove') return { kind: 'hotstove', file: 'hotstove.json', pick: d => d };
+  if (!_lkNum(q.id)) return null;
+  const file = 'p/' + q.id + '.json';
+  if (mode === 'season') return { kind: 'season', file: file, pick: d => d.season };
+  if (mode === 'career') return { kind: 'career', file: file, pick: d => d.career };
+  if (mode === 'compare') { const g = q.group === 'pitching' ? 'pitching' : 'hitting'; return { kind: 'compare', file: file, pick: d => d.compare && d.compare[g] }; }
+  if (mode === 'savant' && q.smode === 'player' && !q.debug) return { kind: 'savant', file: file, pick: d => d.savant };
+  return null;
+}
+// Did MLB come back with nothing usable?
+function _lkDead(kind, code, b) {
+  if (code >= 400 || !b || typeof b !== 'object' || b.error) return true;
+  if (kind === 'team') return !(b.groups && b.groups.some(g => g && g.players && g.players.length));
+  if (kind === 'hotstove') return !((b.moves && b.moves.length) || (b.fas && b.fas.length));
+  if (kind === 'season' || kind === 'career' || kind === 'compare') return !b.name;
+  if (kind === 'savant') return !b.batter && !b.pitcher;
+  return false;
+}
+// MLB answered, but with no line for the season it thinks is current — what
+// happens to every player once the calendar turns over with no games played.
+function _lkEmptyYear(kind, b) {
+  if (!b || typeof b !== 'object') return false;
+  if (kind === 'season') return !b.hitting && !b.pitching;
+  if (kind === 'compare') return !(b.lines && b.lines.season);
+  return false;
+}
+function _lkCapture() {
+  const c = { code: 200, headers: {}, body: undefined, sent: false };
+  c.res = {
+    setHeader: function (k, v) { c.headers[k] = v; return c.res; },
+    status: function (n) { c.code = n; return c.res; },
+    json: function (o) { c.body = o; c.sent = true; return c.res; },
+    send: function (o) { c.body = o; c.sent = true; return c.res; },
+    end: function (o) { if (o !== undefined) c.body = o; c.sent = true; return c.res; }
+  };
+  return c;
+}
+function _lkPass(c, res) {
+  Object.keys(c.headers).forEach(k => res.setHeader(k, c.headers[k]));
+  if (c.body !== undefined && c.body !== null && typeof c.body === 'object') res.status(c.code).json(c.body);
+  else res.status(c.code).send(c.body === undefined || c.body === null ? '' : c.body);
+}
+function _lkSendFrozen(res, body, at) {
+  res.setHeader('Cache-Control', 's-maxage=300, stale-while-revalidate=900');
+  res.setHeader('X-Innings-Frozen', String(at || '1'));
+  res.status(200).json(Object.assign({}, body, { frozen: at || true }));
+}
+// The search can't be saved ahead of time (any name can be typed), so its
+// rows are repaired from the snapshot's player list instead: a 40-man player
+// or free agent MLB no longer describes keeps his team / free-agent status.
+function _lkFold(s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim(); }
+function _lkRow(id, r, idx, all) {
+  // r = [name, pos, teamId (0 = none), free agent 0/1, jersey]
+  const t = r[2] ? (idx.teams && idx.teams[r[2]]) || {} : {};
+  const o = { id: +id, name: r[0], pos: r[1] || null, team: r[2] ? (t.name || null) : null, teamId: r[2] || null, league: 'mlb' };
+  if (all) { o.active = true; o.fa = !!r[3]; o.first = null; o.last = null; o.hof = false; }
+  return o;
+}
+function _lkFixSearch(q, body, idx, force) {
+  const all = q.all === '1', P = (idx && idx.players) || {};
+  let players = (body && body.players) || [];
+  players = players.map(p => {
+    const r = p && P[p.id];
+    if (!r) return p;
+    // MLB's lookup came back without him (no position at all), or the snapshot is forced on
+    if (!(force || (all && p.pos == null))) return p;
+    const f = _lkRow(p.id, r, idx, all);
+    return Object.assign({}, p, f, all ? { first: p.first != null ? p.first : null, hof: !!p.hof } : {});
+  });
+  if (!players.length || force) {
+    const words = _lkFold(q.q).split(' ').filter(Boolean), seen = {};
+    players.forEach(p => { seen[p.id] = 1; });
+    if (words.length && players.length < 20) Object.keys(P).some(id => {
+      if (seen[id]) return false;
+      const nm = _lkFold(P[id][0]).split(' ');
+      if (words.every(w => nm.some(n => n.indexOf(w) === 0))) players.push(_lkRow(id, P[id], idx, all));
+      return players.length >= 20;
+    });
+  }
+  return { players: players };
+}
+async function _lkStatus(req, res) {
+  const host = _lkHost(req);
+  const [idx, ctl] = await Promise.all([_lkFile(host, 'index.json', 300000), _lkFile(host, 'control.json', 300000)]);
+  const P = (idx && idx.players) || {};
+  const ids = Object.keys(P);
+  const probeId = ids.filter(id => P[id][2] === 137)[0] || ids[0] || null;
+  const [ros, per] = await Promise.all([
+    _tpGetJson(_CMP_API + '/teams/137/roster?rosterType=40Man'),
+    probeId ? _tpGetJson(_CMP_API + '/people/' + probeId) : null
+  ]);
+  const lp = per && per.people && per.people[0];
+  res.setHeader('Cache-Control', 'no-store');
+  res.status(200).json({
+    snapshot: idx ? { takenAt: idx.takenAt || null, complete: !!idx.complete, players: ids.length, onTeams: ids.filter(id => P[id][2]).length, freeAgents: ids.filter(id => P[id][3]).length, teams: Object.keys(idx.teams || {}).length, files: idx.files || null } : null,
+    force: !!(ctl && ctl.force),
+    live: { giants40Man: ros && ros.roster ? ros.roster.length : null, probe: probeId ? { id: +probeId, snapshotName: P[probeId][0], liveName: (lp && lp.fullName) || null } : null }
+  });
+}
+module.exports = async function handler(req, res) {
+  const q = req.query || {};
+  if (q.mode === 'lockout') { try { return await _lkStatus(req, res); } catch (e) { res.status(500).json({ error: 'Lockout status failed' }); return; } }
+  const search = q.mode === 'search';
+  const want = search ? null : _lkWant(q);
+  if (!want && !search) return _liveHandler(req, res);
+  const host = _lkHost(req);
+  let ctl = null;
+  try { ctl = await _lkFile(host, 'control.json', 300000); } catch (e) { ctl = null; }
+  const force = !!(ctl && ctl.force);
+  const cap = _lkCapture();
+  if (search) {
+    try { await _liveHandler(req, cap.res); } catch (e) { cap.code = 500; cap.body = { error: 'MLB lookup failed', players: [] }; }
+    const b = cap.body && typeof cap.body === 'object' ? cap.body : null;
+    const thin = !b || cap.code >= 400 || !(b.players && b.players.length) || (q.all === '1' && b.players.some(p => p && p.pos == null));
+    if ((thin || force) && String(q.q || '').trim().length >= 2) {
+      let idx = null;
+      try { idx = await _lkFile(host, 'index.json', 600000); } catch (e) { idx = null; }
+      if (idx && idx.players) {
+        const fixed = _lkFixSearch(q, b, idx, force);
+        if (fixed.players.length) {
+          res.setHeader('Cache-Control', 's-maxage=600, stale-while-revalidate');
+          res.status(200).json(fixed);
+          return;
+        }
+      }
+    }
+    return _lkPass(cap, res);
+  }
+  const frozen = async () => {
+    let d = null, v = null;
+    try { d = await _lkFile(host, want.file, 3600000); v = d ? want.pick(d) : null; } catch (e) { v = null; }
+    return v && !_lkDead(want.kind, 200, v) ? { v: v, at: (d && d.at) || null } : null;
+  };
+  if (force) {
+    const f = await frozen();
+    if (f) return _lkSendFrozen(res, f.v, f.at);
+  }
+  try { await _liveHandler(req, cap.res); } catch (e) { cap.code = 500; cap.body = { error: 'MLB lookup failed' }; }
+  if (_lkDead(want.kind, cap.code, cap.body)) {
+    const f = await frozen();
+    if (f) return _lkSendFrozen(res, f.v, f.at);
+  } else if (_lkEmptyYear(want.kind, cap.body)) {
+    const f = await frozen();
+    if (f && !_lkEmptyYear(want.kind, f.v)) return _lkSendFrozen(res, f.v, f.at);
+  }
+  return _lkPass(cap, res);
+};

@@ -27,3 +27,30 @@ after the file's `through` year from MLB's own standings and postseason.
 Built from the Lahman Baseball Database / Baseball Databank (`Teams.csv`,
 `SeriesPost.csv`), licensed under CC BY-SA 3.0 — credited under the History
 list. The copy used runs through 2021.
+
+## lockout/ (v7.108.0)
+
+A snapshot of everything Innings shows about MLB players, taken before the
+lockout began (11:59 pm ET, Dec 1, 2026), because MLB scrubs player
+information from its own sites while a lockout lasts.
+
+- `index.json` — when it was taken, all 30 clubs, each club's 40-man roster,
+  and every 40-man player and unsigned free agent as `[name, pos, teamId
+  (0 = none), free agent 0/1, jersey, last teamId]`; `fas` lists the free
+  agents still unsigned (best first) and `signed` everyone who signed, was
+  claimed or was traded since Oct 1, and where he went.
+- `team/<teamId>.json` — that club's `/api/mlb?mode=team` answer.
+- `hotstove.json` — the `/api/mlb?mode=hotstove` answer.
+- `p/<playerId>.json` — one player: bio, plus his `mode=season`,
+  `mode=compare` (hitting / pitching), `mode=career` and Savant answers.
+- `control.json` — `{ "force": false }`. Set it to `true` to serve the
+  snapshot ahead of MLB (if MLB's data is still up but wrong).
+- `log.json` — what each snapshot run did.
+
+`api/mlb.js` always asks MLB first and sends the saved answer only when
+MLB's comes back empty, so nothing needs switching back when the lockout
+ends. `/api/mlb?mode=lockout` reports what the snapshot holds and whether
+MLB still answers. Built by `scripts/lockout-snapshot.mjs`, run on GitHub
+(`.github/workflows/lockout-snapshot.yml`); it stops writing at the deadline.
+Once the lockout is over and MLB's data is back, the folder can be deleted.
+
