@@ -9,6 +9,7 @@
 //                                [name, pos, teamId (0 = none), free agent 0/1, jersey, last teamId];
 //                                `fas` (unsigned, best first) and `signed`
 //                                (who signed / was claimed / was traded, and where)
+//   data/lockout/transactions.json  every MLB-level move since Oct 1 (MLB's own log)
 //   data/lockout/team/<id>.json  /api/mlb?mode=team answer for each club
 //   data/lockout/hotstove.json   /api/mlb?mode=hotstove answer
 //   data/lockout/p/<id>.json     one player: bio + the answers of
@@ -85,6 +86,19 @@ async function pool(items, n, fn) {
   await Promise.all(Array.from({ length: Math.min(n, items.length) }, run));
 }
 
+// same rules as _hsKind in api/mlb.js
+function hsKind(t) {
+  const d = String(t.typeDesc || ''), x = String(t.description || '');
+  if (/minor league/i.test(x)) return null;
+  if (/^trade$/i.test(d)) return 'trade';
+  if (/free agency/i.test(d) || /elected free agency|declared free agency|became a free agent/i.test(x)) return 'fa';
+  if (/signed as free agent/i.test(d) || /^signed$/i.test(d)) return 'sign';
+  if (/claimed/i.test(d)) return 'claim';
+  if (/^released$/i.test(d)) return 'release';
+  if (/retired/i.test(d)) return 'retire';
+  if (/designated for assignment/i.test(d)) return 'dfa';
+  return null;
+}
 const posOf = p => { const v = p && p.primaryPosition && p.primaryPosition.abbreviation; return v && v !== 'X' ? v : null; };
 function bioOf(p, jersey) {
   return {
@@ -217,10 +231,53 @@ async function main() {
   });
   run.teamPages = teamOk;
 
-  // 3. free agents and everyone else in the Hot Stove feed
+  // 3. free agents and signings. The app's feed stops at 250 moves and 150
+  //    free agents, so the full list comes from MLB's own transaction log
+  //    (same rules as _hsKind / _hsFeed in api/mlb.js); the feed is the
+  //    fallback and gives the best-first order.
   const fas = [], signed = [];
-  if (H) {
-    const P = H.people || {};
+  const P = (H && H.people) || {};
+  const season = (H && H.season) || (new Date(Date.now() - 8 * 3600e3).getUTCMonth() < 2 ? new Date().getUTCFullYear() - 1 : new Date().getUTCFullYear());
+  const txj = await mlb('/transactions?sportId=1&startDate=' + season + '-10-01&endDate=' + today);
+  const kept = [];
+  ((txj && txj.transactions) || []).forEach(t => {
+    const kind = hsKind(t);
+    if (!kind || !t.person || !t.person.id) return;
+    const to = t.toTeam || null, fr = t.fromTeam || null;
+    const toMlb = !!(to && MLB_TEAMS.includes(to.id)), frMlb = !!(fr && MLB_TEAMS.includes(fr.id));
+    if (kind === 'sign' || kind === 'claim') { if (!toMlb) return; }
+    else if (!toMlb && !frMlb) return;
+    if (kind === 'trade' && (!to || !fr)) return;
+    kept.push({ id: t.id || null, date: String(t.effectiveDate || t.date || '').slice(0, 10), kind: kind, pid: t.person.id, name: t.person.fullName || null, to: to ? to.id : null, from: fr ? fr.id : null, desc: t.description || null });
+  });
+  run.transactions = txj ? kept.length : 'failed';
+  if (kept.length) {
+    await writeJson(path.join(OUT, 'transactions.json'), { at: run.at, start: season + '-10-01', end: today, moves: kept });
+    const lastBy = {}, lastFaTeam = {}, nameOf = {}, seen = {};
+    kept.forEach(m => {
+      nameOf[m.pid] = m.name || nameOf[m.pid] || null;
+      if (m.kind === 'fa' || m.kind === 'release') lastFaTeam[m.pid] = m.from || m.to || lastFaTeam[m.pid] || null;
+      if (!lastBy[m.pid] || lastBy[m.pid].date <= m.date) lastBy[m.pid] = m;
+    });
+    kept.forEach(m => {
+      if (m.kind !== 'sign' && m.kind !== 'claim' && m.kind !== 'trade') return;
+      const k = m.pid + ':' + m.kind + ':' + m.date + ':' + m.to;
+      if (seen[k]) return;
+      seen[k] = 1;
+      const p = P[m.pid];
+      signed.push({ id: m.pid, name: m.name || (p && p.name) || null, pos: (p && p.pos) || null, kind: m.kind, date: m.date, teamId: m.to, fromId: m.kind === 'sign' ? (lastFaTeam[m.pid] || (p && p.lastTeam) || null) : m.from });
+    });
+    signed.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+    const rank = {};
+    ((H && H.fas) || []).forEach((id, i) => { rank[id] = i; });
+    Object.keys(lastBy).filter(id => lastBy[id].kind === 'fa' && !players[id])
+      .sort((a, b) => (rank[a] != null ? rank[a] : 1e6) - (rank[b] != null ? rank[b] : 1e6) || String(nameOf[a]).localeCompare(String(nameOf[b])))
+      .forEach(id => {
+        const p = P[id];
+        players[id] = [(p && p.name) || nameOf[id] || '', (p && p.pos) || null, 0, 1, null, (p && p.lastTeam) || lastFaTeam[id] || null];
+        fas.push(+id);
+      });
+  } else if (H) {
     (H.fas || []).forEach(id => {
       if (players[id]) return; // on a 40-man: he signed, MLB's feed just hasn't said so yet
       const p = P[id];
@@ -241,7 +298,8 @@ async function main() {
     });
   }
   const want = new Set(Object.keys(players).map(String));
-  if (H) Object.keys(H.people || {}).forEach(id => want.add(String(id)));
+  Object.keys(P).forEach(id => want.add(String(id)));
+  signed.forEach(x => want.add(String(x.id)));
 
   // bios for the players who aren't on a 40-man
   const noBio = Array.from(want).filter(id => !bios[id]);
@@ -251,6 +309,10 @@ async function main() {
     const j = await mlb('/people?personIds=' + c.join(','));
     ((j && j.people) || []).forEach(p => { bios[p.id] = bioOf(p, null); });
   });
+
+  // positions MLB's transaction log doesn't carry
+  Object.keys(players).forEach(id => { if (!players[id][1] && bios[id] && bios[id].pos) players[id][1] = bios[id].pos; });
+  signed.forEach(x => { if (!x.pos && bios[x.id] && bios[x.id].pos) x.pos = bios[x.id].pos; if (!x.name && players[x.id]) x.name = players[x.id][0]; });
 
   // 4. the index — written before the long part, so the rosters are safe even if the run dies
   const prevIdx = await readJson(path.join(OUT, 'index.json'));
