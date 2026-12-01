@@ -2871,6 +2871,20 @@ function _hsPerson(p) {
   o.score = Math.round(Math.max(pitcher ? 0 : (o.bat ? o.bat.pa : 0), o.pit ? _hsIp(o.pit.ip) * 3 : 0));
   return o;
 }
+// A career in one number, on the same scale for hitters and pitchers (roughly
+// runs above a replacement player): a hitter's plate appearances times how far
+// his career OPS sits above .620; a pitcher's innings times how far his ERA sits
+// under 5.00, plus a little for each save.
+function _hsCareerScore(p) {
+  const pos = (p.primaryPosition && p.primaryPosition.abbreviation) || null;
+  const h = _hsSplit(p, 'hitting'), pi = _hsSplit(p, 'pitching');
+  const hs = h && h.stat, ps = pi && pi.stat;
+  const bat = hs && hs.plateAppearances ? hs.plateAppearances * ((parseFloat(hs.ops) || 0) - 0.62) * 0.45 : 0;
+  const era = ps ? parseFloat(ps.era) : NaN;
+  const pit = ps && ps.inningsPitched && isFinite(era) ? _hsIp(ps.inningsPitched) / 9 * (5 - era) + (ps.saves || 0) * 0.3 : 0;
+  const v = pos === 'P' ? pit : pos === 'TWP' ? Math.max(bat, pit) : bat;
+  return Math.round(Math.max(0, v));
+}
 async function _hsFeed(today) {
   const y = +today.slice(0, 4), mo = +today.slice(5, 7);
   // the season these players just played: October through February belongs to the year it began in
@@ -2918,7 +2932,17 @@ async function _hsFeed(today) {
   const hyd = 'stats(group=[hitting,pitching],type=[season],season=' + season + ')';
   const got = await Promise.all(chunks.map(c => _tpGetJson(_CMP_API + '/people?personIds=' + c.join(',') + '&hydrate=' + encodeURIComponent(hyd))));
   got.forEach(j => ((j && j.people) || []).forEach(p => { people[p.id] = _hsPerson(p); }));
-  const fas = Object.keys(lastBy).filter(id => lastBy[id].kind === 'fa' && people[id]).sort((a, b) => people[b].score - people[a].score).slice(0, 150).map(Number); // v7.105.0: the Board shows them all, by position and by team
+  // v7.111.0: the Board ranks free agents by what they've done over a whole career, not by how much
+  // they played last season. Careers come in their own call so the season lines never depend on it.
+  const faIds = Object.keys(lastBy).filter(id => lastBy[id].kind === 'fa' && people[id]);
+  const cChunks = [];
+  for (let i = 0; i < faIds.length; i += 50) cChunks.push(faIds.slice(i, i + 50));
+  const cHyd = 'stats(group=[hitting,pitching],type=[career])';
+  const cGot = await Promise.all(cChunks.map(c => _tpGetJson(_CMP_API + '/people?personIds=' + c.join(',') + '&hydrate=' + encodeURIComponent(cHyd))));
+  let careers = 0;
+  cGot.forEach(j => ((j && j.people) || []).forEach(p => { if (people[p.id]) { people[p.id].cs = _hsCareerScore(p); if (people[p.id].cs > 0) careers++; } }));
+  const rank = careers >= Math.min(10, faIds.length) ? (id => people[id].cs || 0) : (id => people[id].score); // MLB didn't send careers: last season's playing time, as before
+  const fas = faIds.sort((a, b) => rank(b) - rank(a) || people[b].score - people[a].score).slice(0, 150).map(Number); // v7.105.0: the Board shows them all, by position and by team
   return { today: today, season: season, spring: spring, moves: moves.slice(0, 250), people: people, fas: fas };
 }
 async function _hsReplaces(teamId, pos, role, exclude, season) {
@@ -3326,6 +3350,7 @@ function _cdLive(p, yr, pct) {
     bt: [(p.batSide && p.batSide.code) || null, (p.pitchHand && p.pitchHand.code) || null].filter(Boolean).join('/') || null,
     debut: p.mlbDebutDate ? String(p.mlbDebutDate).slice(0, 4) : null, num: p.primaryNumber || null,
     teamId: act && !fa ? ((p.currentTeam && p.currentTeam.id) || null) : null, season: yr,
+    role: kind === 'pit' ? (spi && (spi.gamesPitched || spi.gamesPlayed) ? ((spi.gamesStarted || 0) >= (spi.gamesPitched || spi.gamesPlayed) / 2 ? 'SP' : 'RP') : 'P') : pos, // v7.111.0: starter or reliever, for the roster's SP / RP tabs
     st: _cdStats(kind, kind === 'pit' ? spi : sh), car: _cdCareer(kind, _cdSplit(p, kind === 'pit' ? 'pitching' : 'hitting', 'career')),
     pct: (list || []).slice(0, 3).map(x => [x.label, x.pct]) };
 }
@@ -3337,6 +3362,7 @@ function _cdFrozen(d) {
   return { id: d.id, name: d.name, pos: b.pos || null, kind: kind, age: b.age != null ? b.age : null, ht: b.height || null,
     bt: [b.bats, b.throws].filter(Boolean).join('/') || null, debut: b.debut ? String(b.debut).slice(0, 4) : null, num: b.jersey || null,
     teamId: (d.status && d.status.teamId) || null, season: s.season || null,
+    role: kind === 'pit' ? (s.pitching && s.pitching.g ? ((s.pitching.gs || 0) >= s.pitching.g / 2 ? 'SP' : 'RP') : 'P') : (b.pos || null),
     st: _cdStats(kind, kind === 'pit' ? s.pitching : s.hitting), car: d.career && d.career.group === (kind === 'pit' ? 'pitching' : 'hitting') ? _cdCareer(kind, c) : null,
     pct: list.slice(0, 3).map(x => [x.label, x.pct]), frozen: d.at || true };
 }

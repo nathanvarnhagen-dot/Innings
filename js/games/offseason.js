@@ -133,7 +133,12 @@ function _hsLoad(force) {
 }
 
 // ── Picks: yours and your friends' ────────────────────────────────────────
+// v7.111.0: "Where does he sign?" is switched off (HS_PICKS) — no Pick button, no picks card on the
+// Stove, no "Called it" line, and friends' picks are no longer read. Picks already saved stay on each
+// person's user doc (users/{uid}.hotStovePicks), untouched; set HS_PICKS to true to bring it all back.
+var HS_PICKS = false;
 function _hsPicksLoad(force) {
+  if (!HS_PICKS) return;
   var H = window._hs, me = _hsMe();
   if (!me || !window.db || (!force && H.picks && Date.now() - H.picksAt < HS_TTL)) return;
   H.picksAt = Date.now();
@@ -154,7 +159,7 @@ function _hsPicksLoad(force) {
     _hsRender();
   }).catch(function (err) { console.error('[hot stove] picks:', err); });
 }
-function _hsPicksFor(pid) { return ((window._hs.picks || {})[String(pid)] || []); }
+function _hsPicksFor(pid) { return HS_PICKS ? ((window._hs.picks || {})[String(pid)] || []) : []; }
 function _hsMyPick(pid) { var me = _hsMe(); if (!me) return null; var x = _hsPicksFor(pid).filter(function (p) { return p.uid === me.uid; })[0]; return x ? x.abbr : null; }
 function hsPickSave(pid, abbr) {
   var me = _hsMe(), H = window._hs;
@@ -508,7 +513,7 @@ function _hsRender() {
       var sItems = _hsStoveItems(list, hero);
       if (sItems.length) out += pkHtml('hss:' + H.filter, sItems, { rows: false, label: 'Hot Stove moves', open: _hsPkOpen, onShow: _hsStoveShow, under: H._ctx || '' });
       else out += H._ctx || '';
-      if (H.filter === 'all' || H.filter === 'fa') out += _hsPickHtml();
+      if (HS_PICKS && (H.filter === 'all' || H.filter === 'fa')) out += _hsPickHtml();
       if (sItems.length) out += '<div class="hs-hd"><h3 class="hs-h2">Every move</h3><span class="hs-mut">' + list.length + '</span></div>';
       var rows = list;
       var show = H.more ? rows.slice(0, 120) : rows.slice(0, 12);
@@ -528,6 +533,8 @@ function _hsRender() {
 
 
 // ══ v7.105.0: THE BOARD, THE TEAM LENS AND THE RAIL'S OPTIONS ══════════════
+// v7.111.0: ranked by career (the feed's order: /api/mlb?mode=hotstove sorts `fas` by a career
+// score); the card still shows last season only — the full career is a tap away.
 // The Board: every free agent still unsigned, ranked, on a glass card lit
 // from the corner in his last team's color — where you and your friends say
 // he signs, Pick, and vs (compare). All / SP / RP / C / IF / OF narrows it;
@@ -604,11 +611,18 @@ function _hsBoardCard(p, rank) {
 function _hsBoardHtml(baseHtml) {
   var H = window._hs, D = H.data, tid = H.team || null;
   var L = tid ? _hsLook({ id: tid, name: '' }) : null, ab = tid ? (_hsAbbr(tid) || (L && L.abbr) || '') : '';
-  var out = '<div class="hb-hd"><h3 class="hs-h2">The Board</h3><span class="hb-acts">' +
+  // v7.111.0: with a team picked, All / SP / RP / C / IF / OF show that club's roster and a new FA tab shows
+  // its free agents from last season; the title says which you're looking at. With no team picked the Board
+  // is every unsigned free agent, and the tabs narrow them by position as before.
+  var faTab = !!tid && H.pos === 'fa';
+  if (!tid && H.pos === 'fa') H.pos = 'all';
+  var title = tid ? (faTab ? ab + ' free agents' : ab + ' roster') : 'Free agents';
+  var out = '<div class="hb-hd"><h3 class="hs-h2">' + _hsE(title) + '</h3><span class="hb-acts">' +
     '<button type="button" class="hb-lens' + (tid ? ' on' : '') + '"' + (tid ? ' style="background:' + L.bg + ';color:' + L.fg + '"' : '') + ' aria-label="' + (tid ? _hsE('Showing ' + ab + ', change team') : 'Look at one team') + '" onclick="hsLens()">' + (tid ? _hsE(ab) : 'All teams') + '</button>' +
     '<button type="button" class="hb-ic" aria-label="Search any player" onclick="hsView(\'players\',true)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button></span></div>';
   var P = [['all', 'All'], ['sp', 'SP'], ['rp', 'RP'], ['c', 'C'], ['if', 'IF'], ['of', 'OF']];
-  out += '<div class="hb-seg" role="group" aria-label="Position">' + P.map(function (x) { var on = (H.pos || 'all') === x[0]; return '<button type="button" class="' + (on ? 'on' : '') + '" aria-pressed="' + on + '" onclick="hsPos(' + _hsA(x[0]) + ')">' + x[1] + '</button>'; }).join('') + '</div>';
+  if (tid) P.push(['fa', 'FA']);
+  out += '<div class="hb-seg' + (tid ? ' seven' : '') + '" role="group" aria-label="' + (tid ? 'Roster by position, or free agents' : 'Position') + '">' + P.map(function (x) { var on = (H.pos || 'all') === x[0]; return '<button type="button" class="' + (on ? 'on' : '') + '" aria-pressed="' + on + '"' + (x[0] === 'fa' ? ' aria-label="Free agents"' : '') + ' onclick="hsPos(' + _hsA(x[0]) + ')">' + x[1] + '</button>'; }).join('') + '</div>';
   out += baseHtml || '';
   if (!D) return out + _hsWaitHtml() + (H._ctx || '');
   var ranked = (D.fas || []).map(_hsP).filter(Boolean).map(function (p, i) { return { p: p, rank: i + 1 }; });
@@ -616,11 +630,16 @@ function _hsBoardHtml(baseHtml) {
   var tally = tid ? _hsTeamTally(tid) : null;
   // v7.110.0: the team's tally sits under the pile too
   var teamBox = tid ? '<div class="hb-team"><div><small>' + _hsE(ab) + ' · THIS OFFSEASON</small><b>' + tally.inn + ' in · ' + tally.out + ' out · ' + mineFa.length + ' unsigned</b></div><button type="button" class="hb-ghost" onclick="hsLensPick(0)">All teams</button></div>' : '';
-  var list = mineFa.filter(function (x) { return _hsPosOk(x.p, H.pos); });
-  // v7.109.0: the free agents are a stack you swipe through (js/games/player-stack.js), every one of them listed under it
-  if (list.length) out += pkHtml('hsb:' + (tid || 0) + ':' + (H.pos || 'all'), list.map(function (x) { return _hsBoardItem(x.p, x.rank); }), { rows: true, limit: 12, label: 'Unsigned free agents', open: _hsPkOpen, under: (H._ctx || '') + teamBox });
-  else out += '<div class="hs-list"><div class="hs-empty">' + (tid ? 'None of their free agents ' + ((H.pos || 'all') === 'all' ? 'is' : 'at that spot is') + ' still unsigned.' : 'Nobody at that spot is still unsigned.') + '</div></div>' + (H._ctx || '') + teamBox;
-  if (tid) out += _hsRosterHtml(tid, ab, tally);
+  if (tid && !faTab) {
+    // the club's 40-man, narrowed by the tab
+    out += _hsRosterHtml(tid, ab, tally, (H._ctx || '') + teamBox);
+  } else {
+    var list = faTab ? mineFa : mineFa.filter(function (x) { return _hsPosOk(x.p, H.pos); });
+    var under = (faTab ? '<div class="hb-what">Played for ' + _hsE(ab) + ' in ' + _hsE(D.season || 'the season just ended') + ' · free agents, still unsigned</div>' : '') + (H._ctx || '') + teamBox;
+    // v7.109.0: the free agents are a stack you swipe through (js/games/player-stack.js), every one of them listed under it
+    if (list.length) out += pkHtml('hsb:' + (tid || 0) + ':' + (H.pos || 'all'), list.map(function (x) { return _hsBoardItem(x.p, tid ? '' : x.rank); }), { rows: true, limit: 12, label: 'Unsigned free agents', open: _hsPkOpen, under: under });
+    else out += '<div class="hs-list"><div class="hs-empty">' + (tid ? 'None of ' + _hsE(ab) + '’s free agents from last season is still unsigned.' : 'Nobody at that spot is still unsigned.') + '</div></div>' + under;
+  }
   if (tid && tally.moves.length) out += '<div class="hs-hd"><h3 class="hs-h2">Their moves</h3><span class="hs-mut">' + tally.moves.length + '</span></div><div class="hs-list">' + tally.moves.slice(0, 20).map(_hsRowHtml).join('') + '</div>';
   return out;
 }
@@ -678,6 +697,7 @@ function hsLensPick(id) {
   var H = window._hs;
   hsTeamsClose();
   H.team = id || null; H.boardMore = false; H.view = 'board';
+  if (H.pos === 'fa' || id) H.pos = 'all'; // v7.111.0: a team opens on its whole roster
   _hsRender();
 }
 
@@ -907,8 +927,8 @@ function _hsBoardItem(p, rank) {
   var note = ag ? [ag.date ? 'Reported ' + _hsShortDay(ag.date) : 'Reported', ag.terms, 'not official yet'].filter(Boolean).join(' · ') : (last.ab ? 'Last with ' + last.ab : '');
   return {
     id: p.id, name: p.name, pos: _hsRole(p), age: p.age, chip: ag && last.ab ? last.ab + ' → ' + to.ab : (ag ? to.ab : last.ab), chipBg: L.bg, chipFg: L.fg, tint: L.tint,
-    tag: ag ? 'AGREED · ' + to.ab : 'UNSIGNED', tagKind: ag ? 'gold' : '', big: rank, note: note, noteGold: !!ag, foot: pk,
-    btns: (ag ? '' : '<button type="button" aria-label="' + _hsE('Where does ' + p.name + ' sign?') + '" onclick="hsTeams(' + p.id + ')">' + (mine ? 'Change' : 'Pick') + '</button>') + _hsVsBtn(p),
+    tag: ag ? 'AGREED · ' + to.ab : 'UNSIGNED', tagKind: ag ? 'gold' : '', big: rank, note: note, noteGold: !!ag, foot: HS_PICKS ? pk : '',
+    btns: (ag || !HS_PICKS ? '' : '<button type="button" aria-label="' + _hsE('Where does ' + p.name + ' sign?') + '" onclick="hsTeams(' + p.id + ')">' + (mine ? 'Change' : 'Pick') + '</button>') + _hsVsBtn(p),
     line: _hsLine(p), short: ag ? 'AGREED ' + to.ab : '', shortKind: ag ? 'gold' : '', rowChip: last.ab || '—', rowBg: last.bg, rowFg: last.fg, basic: _hsBasic(p)
   };
 }
@@ -989,20 +1009,44 @@ function _hsRosterLoad(tid) {
       .forEach(function (g) { (g.players || []).forEach(function (p) { if (p && p.id && p.name) list.push({ id: p.id, name: p.name, pos: p.pos || '', jersey: p.jersey || '' }); }); });
     if (list.length) H.roster[tid] = { players: list }; else delete H.roster[tid];
     if (H.team === tid && (H.view || 'board') === 'board') _hsRender();
+    // every card on the roster, a dozen at a time, so the SP / RP tabs know who starts
+    var P = window._pk, need = list.map(function (p) { return p.id; }).filter(function (id) { return P && !P.cards[id]; }), left = Math.ceil(need.length / 12);
+    for (var i = 0; i < need.length; i += 12) (function (ids) {
+      fetch('/api/mlb?mode=cards&ids=' + ids.join(',')).then(function (r) { return r.ok ? r.json() : null; }).then(function (c) {
+        var got = (c && c.cards) || {};
+        ids.forEach(function (id) { if (got[id]) P.cards[id] = got[id]; });
+      }).catch(function () {}).then(function () {
+        if (--left === 0 && H.team === tid && (H.view || 'board') === 'board' && (H.pos === 'sp' || H.pos === 'rp')) _hsRender();
+      });
+    })(need.slice(i, i + 12));
   }).catch(function () { delete H.roster[tid]; });
 }
-function _hsRosterHtml(tid, ab, tally) {
+function _hsRosPosOk(p, f) {
+  if (!f || f === 'all') return true;
+  var c = window._pk && window._pk.cards[p.id];
+  if (f === 'sp' || f === 'rp') {
+    if (p.pos !== 'P' && p.pos !== 'TWP') return false;
+    var r = c && c.role;
+    return r === 'SP' || r === 'RP' ? r === f.toUpperCase() : true; // until his numbers land, a pitcher shows under both
+  }
+  if (p.pos === 'P') return false;
+  if (f === 'c') return p.pos === 'C';
+  if (f === 'if') return ['1B', '2B', '3B', 'SS', 'IF'].indexOf(p.pos) >= 0;
+  if (f === 'of') return ['LF', 'CF', 'RF', 'OF'].indexOf(p.pos) >= 0;
+  return true;
+}
+function _hsRosterHtml(tid, ab, tally, under) {
   var H = window._hs, R = H.roster[tid], L = _hsPkLook(tid);
-  var hd = '<div class="hs-hd"><h3 class="hs-h2">' + _hsE(ab) + ' roster</h3><span class="hs-mut">' + (R && R.players ? R.players.length + ' on the 40-man' : '') + '</span></div>';
-  if (!R) { _hsRosterLoad(tid); return hd + '<div class="hs-skel" aria-label="Loading"></div>'; }
-  if (!R.players) return hd + '<div class="hs-skel" aria-label="Loading"></div>';
+  if (!R) { _hsRosterLoad(tid); return '<div class="hs-skel" aria-label="Loading"></div>' + (under || ''); }
+  if (!R.players) return '<div class="hs-skel" aria-label="Loading"></div>' + (under || '');
   var inn = (tally && tally.innIds) || {};
-  var items = R.players.map(function (p) {
+  var items = R.players.filter(function (p) { return _hsRosPosOk(p, H.pos); }).map(function (p) {
     var isNew = !!inn[p.id], fake = { id: p.id, name: p.name, pos: p.pos, pit: p.pos === 'P' ? {} : null };
     return { id: p.id, name: p.name, pos: p.pos, chip: p.jersey ? '#' + p.jersey : L.ab, chipBg: L.bg, chipFg: L.fg, tint: L.tint,
-      tag: isNew ? 'NEW' : '40-MAN', tagKind: isNew ? 'green' : '', big: p.jersey || '', note: isNew ? 'Joined this offseason' : '', foot: '',
+      tag: isNew ? 'NEW' : '40-MAN', tagKind: isNew ? 'green' : '', big: p.jersey || '', note: isNew ? 'Joined this offseason' : 'On the ' + ab + ' roster', foot: '',
       btns: _hsVsBtn(fake), short: isNew ? 'NEW' : '', shortKind: 'green', rowChip: p.jersey ? '#' + p.jersey : (p.pos || L.ab), rowBg: L.bg, rowFg: L.fg };
   });
-  return hd + pkHtml('hsr:' + tid, items, { rows: true, limit: 8, label: ab + ' roster', open: _hsPkOpen });
+  if (!items.length) return '<div class="hs-list"><div class="hs-empty">Nobody on the ' + _hsE(ab) + ' roster at that spot.</div></div>' + (under || '');
+  return pkHtml('hsr:' + tid + ':' + (H.pos || 'all'), items, { rows: true, limit: 12, label: ab + ' roster', open: _hsPkOpen, under: under || '' });
 }
 
