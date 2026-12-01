@@ -471,10 +471,16 @@ function _hsRender() {
     var first = D.moves.filter(function (m) { return m.kind === 'fa'; }).map(function (m) { return m.date; }).sort()[0];
     if (first) { var dn = Math.round((Date.parse(today + 'T12:00:00') - Date.parse(first + 'T12:00:00')) / 864e5) + 1; if (dn >= 1 && dn <= 120) faDay = 'FREE AGENCY · DAY ' + dn; }
   }
-  var out = '<div class="hs"><div class="hs-top"><div><div class="hs-eb">' + _hsE(faDay || 'MLB · OFFSEASON') + '</div><h2 class="hs-h1">Offseason</h2></div>' + cd + '</div>';
   // v7.105.0: one job per view — the Board (unsigned free agents), Players (search), Compare, and the Hot Stove.
   // The rail's options (hsView) switch between them; Teams opens the team sheet over the Board.
   var view = H.view || 'board';
+  // v7.110.0: on the Board and the Stove the pile of players comes first, so it fits on screen without
+  // scrolling; the offseason line (free agency day, days to spring training) and the lockout note sit
+  // right under it. Players and Compare keep the header on top.
+  var piled = view === 'board' || view === 'stove';
+  var nDays = D && D.spring ? Math.ceil((Date.parse(D.spring + 'T12:00:00') - Date.parse(today + 'T12:00:00')) / 864e5) : 0;
+  H._ctx = '<div class="hs-ctx"><span class="eb">' + _hsE(faDay || 'MLB · OFFSEASON') + '</span>' + (nDays > 0 ? '<span class="cd"><b>' + nDays + '</b>' + (nDays === 1 ? 'day' : 'days') + ' to spring training</span>' : '') + _hsFrozenHtml() + '</div>';
+  var out = '<div class="hs">' + (piled ? '' : '<div class="hs-top"><div><div class="hs-eb">' + _hsE(faDay || 'MLB · OFFSEASON') + '</div><h2 class="hs-h1">Offseason</h2></div>' + cd + '</div>');
   var baseHtml = H.base ? '<div class="hs-base" role="status"><span>Comparing ' + _hsE(_hsLast(H.base.name)) + ' with… tap vs or Compare on another ' + (H.base.kind === 'pit' ? 'pitcher' : 'hitter') + '</span><button type="button" onclick="hsCmpCancel()">Cancel</button></div>' : '';
   if (view === 'board') {
     out += _hsBoardHtml(baseHtml);
@@ -493,15 +499,15 @@ function _hsRender() {
     out += '<div class="hs-hd"><h3 class="hs-h2">Hot Stove</h3><span class="hs-mut">' + (D ? (function () { var c = D.moves.filter(function (m) { return m.date === today; }).length; return c ? c + (c === 1 ? ' move today' : ' moves today') : ''; })() : '') + '</span></div>';
     var F = [['all', 'All'], ['mine', 'My teams'], ['sign', 'Signings'], ['trade', 'Trades'], ['fa', 'Free agents']];
     out += '<div class="hs-chips" role="group" aria-label="Show">' + F.map(function (f) { return '<button type="button" class="hs-chip' + (H.filter === f[0] ? ' on' : '') + '" aria-pressed="' + (H.filter === f[0]) + '" onclick="hsFilter(' + _hsA(f[0]) + ')">' + f[1] + '</button>'; }).join('') + '</div>';
-    out += _hsFrozenHtml();
     out += baseHtml;
     if (!D) {
-      out += _hsWaitHtml();
+      out += _hsWaitHtml() + (H._ctx || '');
     } else {
       var list = _hsFiltered(), hero = H.filter === 'fa' ? null : _hsHero(list);
       // v7.109.0: every player who moved, as a stack — the biggest move of the week on top
       var sItems = _hsStoveItems(list, hero);
-      if (sItems.length) out += pkHtml('hss:' + H.filter, sItems, { rows: false, label: 'Hot Stove moves', open: _hsPkOpen, onShow: _hsStoveShow });
+      if (sItems.length) out += pkHtml('hss:' + H.filter, sItems, { rows: false, label: 'Hot Stove moves', open: _hsPkOpen, onShow: _hsStoveShow, under: H._ctx || '' });
+      else out += H._ctx || '';
       if (H.filter === 'all' || H.filter === 'fa') out += _hsPickHtml();
       if (sItems.length) out += '<div class="hs-hd"><h3 class="hs-h2">Every move</h3><span class="hs-mut">' + list.length + '</span></div>';
       var rows = list;
@@ -603,19 +609,17 @@ function _hsBoardHtml(baseHtml) {
     '<button type="button" class="hb-ic" aria-label="Search any player" onclick="hsView(\'players\',true)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button></span></div>';
   var P = [['all', 'All'], ['sp', 'SP'], ['rp', 'RP'], ['c', 'C'], ['if', 'IF'], ['of', 'OF']];
   out += '<div class="hb-seg" role="group" aria-label="Position">' + P.map(function (x) { var on = (H.pos || 'all') === x[0]; return '<button type="button" class="' + (on ? 'on' : '') + '" aria-pressed="' + on + '" onclick="hsPos(' + _hsA(x[0]) + ')">' + x[1] + '</button>'; }).join('') + '</div>';
-  out += _hsFrozenHtml();
   out += baseHtml || '';
-  if (!D) return out + _hsWaitHtml();
+  if (!D) return out + _hsWaitHtml() + (H._ctx || '');
   var ranked = (D.fas || []).map(_hsP).filter(Boolean).map(function (p, i) { return { p: p, rank: i + 1 }; });
   var mineFa = tid ? ranked.filter(function (x) { return x.p.lastTeam === tid; }) : ranked;
   var tally = tid ? _hsTeamTally(tid) : null;
-  if (tid) {
-    out += '<div class="hb-team"><div><small>' + _hsE(ab) + ' · THIS OFFSEASON</small><b>' + tally.inn + ' in · ' + tally.out + ' out · ' + mineFa.length + ' unsigned</b></div><button type="button" class="hb-ghost" onclick="hsLensPick(0)">All teams</button></div>';
-  }
+  // v7.110.0: the team's tally sits under the pile too
+  var teamBox = tid ? '<div class="hb-team"><div><small>' + _hsE(ab) + ' · THIS OFFSEASON</small><b>' + tally.inn + ' in · ' + tally.out + ' out · ' + mineFa.length + ' unsigned</b></div><button type="button" class="hb-ghost" onclick="hsLensPick(0)">All teams</button></div>' : '';
   var list = mineFa.filter(function (x) { return _hsPosOk(x.p, H.pos); });
   // v7.109.0: the free agents are a stack you swipe through (js/games/player-stack.js), every one of them listed under it
-  if (list.length) out += pkHtml('hsb:' + (tid || 0) + ':' + (H.pos || 'all'), list.map(function (x) { return _hsBoardItem(x.p, x.rank); }), { rows: true, limit: 12, label: 'Unsigned free agents', open: _hsPkOpen });
-  else out += '<div class="hs-list"><div class="hs-empty">' + (tid ? 'None of their free agents ' + ((H.pos || 'all') === 'all' ? 'is' : 'at that spot is') + ' still unsigned.' : 'Nobody at that spot is still unsigned.') + '</div></div>';
+  if (list.length) out += pkHtml('hsb:' + (tid || 0) + ':' + (H.pos || 'all'), list.map(function (x) { return _hsBoardItem(x.p, x.rank); }), { rows: true, limit: 12, label: 'Unsigned free agents', open: _hsPkOpen, under: (H._ctx || '') + teamBox });
+  else out += '<div class="hs-list"><div class="hs-empty">' + (tid ? 'None of their free agents ' + ((H.pos || 'all') === 'all' ? 'is' : 'at that spot is') + ' still unsigned.' : 'Nobody at that spot is still unsigned.') + '</div></div>' + (H._ctx || '') + teamBox;
   if (tid) out += _hsRosterHtml(tid, ab, tally);
   if (tid && tally.moves.length) out += '<div class="hs-hd"><h3 class="hs-h2">Their moves</h3><span class="hs-mut">' + tally.moves.length + '</span></div><div class="hs-list">' + tally.moves.slice(0, 20).map(_hsRowHtml).join('') + '</div>';
   return out;

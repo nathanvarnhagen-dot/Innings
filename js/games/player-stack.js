@@ -21,7 +21,7 @@
 // An item: { id, name, pos, age, chip, chipBg, chipFg, tint, tag, tagKind
 // ('gold' | 'green' | 'lav' | ''), big, note, noteGold, foot, btns (html),
 // line, short, shortKind, rowChip, rowBg, rowFg, basic ([[label, value]…]) }.
-// opt: { rows, limit, open(item), onShow(item), label }.
+// opt: { rows, limit, open(item), onShow(item), label, under (html between the pile and the list) }.
 // The numbers on a card come from /api/mlb?mode=cards (a few players per
 // call, kept for the session); until they land the card shows what the page
 // already knew.
@@ -75,24 +75,29 @@ function _pkNeed(key) {
 }
 
 // ── one card ──
+// v7.110.0: a shorter card (288 high), so the whole pile fits on screen under
+// the page's header and you can swipe without scrolling first: the six season
+// numbers run in one strip, the three percentiles in one row.
 function _pkCardHtml(it) {
   var c = window._pk.cards[it.id] || null;
   var age = it.age || (c && c.age) || null, pos = it.pos || (c && c.pos) || '';
   var bio = c ? [c.ht, c.bt, c.debut ? 'Debut ' + c.debut : ''].filter(Boolean).join(' · ') : '';
   var st = (c && c.st) || null, yr = (c && c.season) || '';
-  var cells;
-  if (st) cells = st.map(function (x) { return '<div><small>' + _pkE(x[0]) + '</small><b>' + _pkE(x[1]) + '</b></div>'; }).join('');
-  else if (c) cells = '';
+  var cell = function (x) { return '<div><small>' + _pkE(x[0]) + '</small><b>' + _pkE(x[1]) + '</b></div>'; };
+  var cells, wait = false;
+  if (st) cells = st.map(cell).join('');
+  else if (c) cells = '<p>No MLB line ' + _pkE(yr ? 'in ' + yr : 'last season') + '</p>';
   else {
     var basic = (it.basic || []).slice(0, 6);
-    cells = basic.map(function (x) { return '<div><small>' + _pkE(x[0]) + '</small><b>' + _pkE(x[1]) + '</b></div>'; }).join('');
-    for (var i = basic.length; i < 6; i++) cells += '<div class="wait"><small>&nbsp;</small><b>&nbsp;</b></div>';
+    cells = basic.map(cell).join('');
+    wait = !basic.length;
+    for (var i = basic.length; i < 6; i++) cells += '<div><small>&nbsp;</small><b>&nbsp;</b></div>';
   }
   var pct;
-  if (!c) pct = '<div class="pk-bar-row wait"></div><div class="pk-bar-row wait"></div><div class="pk-bar-row wait"></div>';
+  if (!c) pct = '<div class="pk-pc wait"></div><div class="pk-pc wait"></div><div class="pk-pc wait"></div>';
   else if (c.pct && c.pct.length) pct = c.pct.map(function (x) {
     var v = Math.max(0, Math.min(100, +x[1] || 0)), col = v >= 67 ? '#FF7A6B' : v >= 34 ? '#C9C4EE' : '#7FA8F5';
-    return '<div class="pk-bar-row"><span>' + _pkE(x[0]) + '</span><i><u style="width:' + v + '%;background:' + col + '"></u></i><em>' + v + '</em></div>';
+    return '<div class="pk-pc"><span><em>' + _pkE(x[0]) + '</em><b>' + v + '</b></span><i><u style="width:' + v + '%;background:' + col + '"></u></i></div>';
   }).join('');
   else pct = '<div class="pk-none">No Statcast percentiles for ' + _pkE(yr || 'last season') + '</div>';
   return '<div class="pk-r1"><span class="pk-l">' + (it.chip ? '<span class="pk-chip" style="background:' + it.chipBg + ';color:' + it.chipFg + '">' + _pkE(it.chip) + '</span>' : '') +
@@ -101,7 +106,7 @@ function _pkCardHtml(it) {
     '<div class="pk-r2">' + (it.big != null && it.big !== '' ? '<span class="pk-big">' + _pkE(it.big) + '</span>' : '') +
     '<div class="pk-who"><b>' + _pkE(it.name) + '</b><span>' + (bio ? _pkE(bio) : '&nbsp;') + '</span></div></div>' +
     '<div class="pk-note' + (it.noteGold ? ' gold' : '') + '">' + (it.note ? _pkE(it.note) : '&nbsp;') + '</div>' +
-    '<div class="pk-sec"><small>' + (st && yr ? _pkE(yr) + ' SEASON' : c && !st ? 'NO MLB LINE ' + _pkE(yr ? 'IN ' + yr : 'LAST SEASON') : 'LAST SEASON') + '</small><div class="pk-grid">' + cells + '</div></div>' +
+    '<div class="pk-grid' + (wait ? ' wait' : '') + '">' + (yr || !c ? '<small class="pk-yr">' + _pkE(yr || 'Last season') + '</small>' : '') + cells + '</div>' +
     '<div class="pk-pct">' + pct + '</div>' +
     '<div class="pk-car"><small>CAREER</small><b>' + (c ? _pkE(c.car || 'No MLB games yet') : '&nbsp;') + '</b></div>' +
     '<div class="pk-ft"><span>' + _pkE(it.foot || 'Tap for his full card') + '</span><span class="pk-bt">' + (it.btns || '') + '</span></div>' +
@@ -154,6 +159,7 @@ function pkHtml(key, items, opt) {
     (n > 1 ? '<div class="pk-bar"><span class="pk-hint">Swipe up for next · <b class="pk-ct"></b></span><span class="pk-nav">' +
       '<button type="button" aria-label="Previous player" onclick="pkPrev(' + k2 + ')"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button>' +
       '<button type="button" aria-label="Next player" onclick="pkNext(' + k2 + ')"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></span></div>' : '') +
+    ((opt && opt.under) || '') +
     (opt && opt.rows ? '<div class="pk-rows">' + _pkRowsHtml(key) + '</div>' : '') + '</div>';
 }
 
@@ -161,6 +167,7 @@ function pkHtml(key, items, opt) {
 function _pkAt(S, k) { var n = S.items.length; return S.items[(((S.i + k) % n) + n) % n]; }
 // slots, back to front: three down the pile, the top card, the one that comes back from above
 var PK_OFF = [3, 2, 1, 0, -1];
+var PK_FLY = 410; // how far the top card travels on its way out (card height + clearance)
 function _pkPaint(key) {
   var S = window._pk.s[key], O = window._pk.opt[key] || {};
   if (!S || !S.stage || !S.items.length) return;
@@ -183,12 +190,12 @@ function _pkPaint(key) {
 }
 function _pkRest(el, d) {
   var f = Math.min(2, Math.floor(d)), t = d - f, D = [0, 0.32, 0.52, 0.62];
-  el.style.transform = 'translate3d(0,' + (14 * d).toFixed(2) + 'px,0) scale(' + (1 - 0.06 * d).toFixed(4) + ')';
+  el.style.transform = 'translate3d(0,' + (12 * d).toFixed(2) + 'px,0) scale(' + (1 - 0.055 * d).toFixed(4) + ')';
   el.style.opacity = d > 2 ? Math.max(0, 3 - d).toFixed(3) : '1';
   var dim = el.lastElementChild; if (dim) dim.style.opacity = (D[f] + (D[f + 1] - D[f]) * t).toFixed(3);
 }
 function _pkAir(el, t) {
-  el.style.transform = 'translate3d(0,' + (-560 * t).toFixed(2) + 'px,0) rotate(' + (-3.2 * t).toFixed(2) + 'deg) scale(' + (1 - 0.035 * t).toFixed(4) + ')';
+  el.style.transform = 'translate3d(0,' + (-PK_FLY * t).toFixed(2) + 'px,0) rotate(' + (-3.2 * t).toFixed(2) + 'deg) scale(' + (1 - 0.035 * t).toFixed(4) + ')';
   el.style.opacity = (1 - Math.max(0, Math.min(1, (t - 0.5) / 0.45))).toFixed(3);
   var dim = el.lastElementChild; if (dim) dim.style.opacity = '0';
 }
@@ -200,7 +207,7 @@ function _pkFrame(key) {
   _pkRest(sl[1], 2 - up + q);
   _pkRest(sl[2], 1 - up + q);
   if (q) _pkRest(sl[3], q); else _pkAir(sl[3], up);
-  if (q) _pkAir(sl[4], 1 - q); else { sl[4].style.transform = 'translate3d(0,-560px,0)'; sl[4].style.opacity = '0'; }
+  if (q) _pkAir(sl[4], 1 - q); else { sl[4].style.transform = 'translate3d(0,-' + PK_FLY + 'px,0)'; sl[4].style.opacity = '0'; }
   // the glow turns toward whoever is coming
   var to = p > 0 ? 1 : p < 0 ? -1 : 0;
   if (to && to !== S.glowTo && n > 1) { S.glowB.style.background = 'radial-gradient(closest-side,' + _pkAt(S, to).tint + ',rgba(0,0,0,0))'; S.glowTo = to; }
@@ -292,7 +299,7 @@ function pkMount(root) {
       var now = performance.now(), dt = Math.max(1, now - d.lt);
       d.v = 0.7 * d.v + 0.3 * ((e.clientY - d.ly) / dt); d.ly = e.clientY; d.lt = now;
       if (S.items.length < 2) { S.p = Math.max(-0.12, Math.min(0.12, -dy / 900)); } // a single card just gives a little
-      else S.p = Math.max(-1, Math.min(1, -dy / 320));
+      else S.p = Math.max(-1, Math.min(1, -dy / 260));
       _pkFrame(key);
     });
     var end = function (e, cancelled) {

@@ -156,3 +156,6 @@ html.gdk-on #gdk{position:relative}
 /* v7.101.0: the list under the pile marks the game on top — outlined and full strength, the rest stand back */
 #gdk-list.has-top .gdk-row{opacity:.7;transition:opacity .2s ease,box-shadow .2s ease,transform .2s ease}
 #gdk-list.has-top .gdk-row.top{opacity:1;transform:scale(1.012);box-shadow:inset 0 1px 0 rgba(255,255,255,.1),inset 0 0 0 2px #F3F1FF,0 8px 20px rgba(0,0,0,.4)}
+/* v7.110.0: the calendar button, lit while the day bar is out */
+.gdk-ib.on{color:#1A1640}
+.gdk-ib.on::before,#gdk.art .gdk-ib.on::before{background:#F3F1FF;border-color:#F3F1FF}

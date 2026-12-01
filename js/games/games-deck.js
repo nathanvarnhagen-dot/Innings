@@ -287,6 +287,8 @@
   var IC_SEARCH = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="21" y2="21"/></svg>';
   var IC_CUP = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8.5 20h7l-1-3h-5z"/></svg>';
   var IC_TEAMS = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.6 5.5 6 .8-4.4 4.2 1.1 6L12 16.6 6.7 19.5l1.1-6L3.4 9.3l6-.8z"/></svg>';
+  // v7.110.0: the calendar — on baseball's offseason page the day bar is put away until you ask for it
+  var IC_CAL = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><line x1="3.5" y1="10" x2="20.5" y2="10"/><line x1="8" y1="3" x2="8" y2="6.5"/><line x1="16" y1="3" x2="16" y2="6.5"/></svg>';
   var IC_TV = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="12" rx="2.5"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>';
   var CUP = { mlb: 'Playoff picture', nfl: 'Playoff picture', nba: 'Standings', cbb: 'Top 25' };
   function renderHead(c) {
@@ -308,20 +310,24 @@
       var d = noon(dayOf(k)).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }).replace(',', '');
       sub = esc(d) + (live ? ' · <b>' + live + ' live</b>' : '') + (tot ? ' · ' + tot + (tot === 1 ? ' game' : ' games') : '');
     }
+    // v7.110.0: baseball in the offseason has no games today or for months, so "‹ Today ›" is put away;
+    // the calendar button brings it back for anyone going to a past or future day
+    var offPg = k === 'mlb' && now && !tot && loaded(k) && (phOff || /off/i.test(ph));
     var ib = function (fn, label, icon) { return '<button class="gdk-ib" data-lg="' + esc(k) + '" onclick="' + fn + '(this.dataset.lg)" aria-label="' + esc(label) + '">' + icon + '</button>'; };
     // v7.99.1: the date line sits under the name and the buttons, full width, so it never runs under them
     var meta = '<div class="meta"><span class="sub">' + sub + '</span>' + (ph && !(fb && /^week/i.test(ph)) ? '<span class="ph">' + esc(ph) + '</span>' : '') + '</div>';
     // v7.100.0: the NFL's week as the chain gang's sticks
     if (k === 'nfl' && wn != null && wn >= 1 && wn <= 18) meta += '<div class="gdk-chain" aria-hidden="true"><i></i><u></u><i></i><b>Week ' + wn + ' of 18</b></div>';
     var html = '<div class="row"><div class="tx"><span class="nm' + (s.name.length > 6 ? ' long' : '') + '">' + esc(s.name) + '</span></div>' +
-      '<div class="bt">' + (typeof innGuide === 'function' && GAMES_SPORTS.some(function (x) { return x.key === k; }) ? ib('gdkGuide', s.name + ' on TV', IC_TV) : '') +
+      '<div class="bt">' + (offPg ? '<button class="gdk-ib' + (S.cal ? ' on' : '') + '" onclick="gdkCal()" aria-expanded="' + !!S.cal + '" aria-label="Go to another day">' + IC_CAL + '</button>' : '') +
+      (typeof innGuide === 'function' && GAMES_SPORTS.some(function (x) { return x.key === k; }) ? ib('gdkGuide', s.name + ' on TV', IC_TV) : '') +
       (typeof openInningsSearch === 'function' ? ib('gdkSearch', 'Search players, teams and rules', IC_SEARCH) : '') +
       (CUP[k] && typeof openPlayoffPicture === 'function' ? ib('gdkCup', s.name + ' ' + CUP[k], IC_CUP) : '') +
       (typeof openTeamPrefs === 'function' ? ib('gdkTeams', 'Your ' + s.name + ' teams', IC_TEAMS) : '') +
       (typeof window.hiwPlay === 'function' ? '<button class="gdk-ib" onclick="hiwPlay(\'games\')" aria-label="How Games works">?</button>' : '') + '</div></div>' + meta +
-      '<div class="gdk-sw"><button class="ar" onclick="gdkShift(-1)" aria-label="' + (fb ? 'Previous week' : 'Previous day') + '">‹</button>' +
+      (offPg && !S.cal ? '' : '<div class="gdk-sw"><button class="ar" onclick="gdkShift(-1)" aria-label="' + (fb ? 'Previous week' : 'Previous day') + '">‹</button>' +
       '<button class="lb" onclick="gdkNow()"' + (now ? ' disabled' : '') + ' aria-label="' + esc(lab + (now ? '' : ', back to ' + (fb ? 'this week' : 'today'))) + '"><b>' + esc(lab) + '</b>' + (now ? '' : '<small>Back to ' + (fb ? 'this week' : 'today') + '</small>') + '</button>' +
-      '<button class="ar" onclick="gdkShift(1)" aria-label="' + (fb ? 'Next week' : 'Next day') + '">›</button></div>';
+      '<button class="ar" onclick="gdkShift(1)" aria-label="' + (fb ? 'Next week' : 'Next day') + '">›</button></div>');
     if (S.sig.head === html) return;
     S.sig.head = html;
     headEl.innerHTML = html;
@@ -344,7 +350,8 @@
     if (FB[k]) S.wk[k] = addDays(wkOf(k), dir * 7); else S.off[k] = Math.max(-365, Math.min(365, (S.off[k] || 0) + dir));
     S.order = []; S.more = false; render();
   };
-  window.gdkNow = function () { var k = S.sport; if (!k || atNow(k)) return; delete S.wk[k]; delete S.off[k]; S.order = []; S.more = false; render(); };
+  window.gdkNow = function () { var k = S.sport; if (!k || atNow(k)) return; delete S.wk[k]; delete S.off[k]; S.order = []; S.more = false; S.cal = false; render(); };
+  window.gdkCal = function () { S.cal = !S.cal; render(); };
   window.gdkSearch = function () { if (typeof openInningsSearch === 'function') openInningsSearch(); };
   window.gdkCup = function (k) { if (typeof openPlayoffPicture === 'function') openPlayoffPicture(k); };
   window.gdkTeams = function (k) { S.prefsAt = 0; if (typeof openTeamPrefs === 'function') openTeamPrefs(k); };
