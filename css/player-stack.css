@@ -1,0 +1,71 @@
+/* ══ THE PLAYER STACK (v7.109.0) — js/games/player-stack.js ══ */
+.pk{display:flex;flex-direction:column;gap:6px;min-width:0;width:100%;max-width:480px;margin:0 auto}
+.pk-stage{position:relative;height:482px;touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;outline:none;border-radius:26px}
+.pk-stage.one{height:456px}
+.pk-stage:focus-visible{box-shadow:0 0 0 2px #A89FE8}
+.pk-stage.in{animation:pkIn .32s cubic-bezier(.2,.7,.2,1)}
+@keyframes pkIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.pk-glow{position:absolute;left:-6%;right:-6%;top:6%;height:88%;pointer-events:none;opacity:0;will-change:opacity}
+/* the pile sits in from the edges: the strip on each side (and everything outside the cards) scrolls the page, as on Home */
+.pk-card{position:absolute;left:12px;right:12px;top:0;touch-action:none;height:452px;box-sizing:border-box;padding:16px;border-radius:26px;border:1px solid rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 16px 30px rgba(0,0,0,.5);display:flex;flex-direction:column;gap:11px;overflow:hidden;color:#fff;transform-origin:50% 100%;will-change:transform,opacity;backface-visibility:hidden;-webkit-backface-visibility:hidden;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.pk-card[inert]{pointer-events:none}
+.pk-dim{position:absolute;inset:0;border-radius:inherit;background:#0B0920;opacity:0;pointer-events:none;will-change:opacity}
+.pk-r1{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.pk-l{display:flex;align-items:center;gap:8px;min-width:0}
+.pk-chip{height:26px;padding:0 10px;border-radius:8px;display:flex;align-items:center;font-size:11.5px;font-weight:800;letter-spacing:.08em;white-space:nowrap;box-shadow:inset 0 0 0 1px rgba(255,255,255,.4)}
+.pk-eb{font-size:10.5px;font-weight:800;letter-spacing:.16em;color:#F3F1FF;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pk-tag{flex-shrink:0;height:24px;padding:0 10px;border-radius:12px;display:flex;align-items:center;font-size:10px;font-weight:800;letter-spacing:.1em;white-space:nowrap;background:rgba(255,255,255,.14);color:#F3F1FF}
+.pk-tag.gold{background:#F2C14E;color:#27251F}
+.pk-tag.green{background:#7BE0A6;color:#0E2B1C}
+.pk-tag.lav{background:#A89FE8;color:#1A1640}
+.pk-r2{display:flex;align-items:center;gap:12px;min-height:46px}
+.pk-big{font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:52px;line-height:44px;min-width:28px;color:#F3F1FF;font-variant-numeric:tabular-nums}
+.pk-who{min-width:0}
+.pk-who b{display:block;font-size:24px;font-weight:800;letter-spacing:-.02em;line-height:27px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pk-who span{display:block;font-size:12.5px;font-weight:600;color:#E4E0FA;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pk-note{font-size:12.5px;font-weight:700;line-height:16px;color:#D9D5F5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pk-note.gold{color:#F2C14E}
+.pk-sec small,.pk-car small{display:block;font-size:10px;font-weight:800;letter-spacing:.16em;color:#D9D5F5}
+.pk-sec small{margin-bottom:6px}
+.pk-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;min-height:110px;align-content:start}
+.pk-grid>div{padding:6px 10px 5px;border-radius:12px;background:rgba(10,8,28,.5);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);min-width:0}
+.pk-grid small{margin:0;font-size:9.5px;letter-spacing:.14em}
+.pk-grid b{display:block;font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:27px;line-height:28px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.pk-grid .wait,.pk-bar-row.wait{animation:hsPulse 1.4s ease-in-out infinite}
+.pk-pct{display:flex;flex-direction:column;gap:6px;min-height:60px}
+.pk-bar-row{display:flex;align-items:center;gap:8px;height:16px;font-size:11.5px;font-weight:700;color:#F3F1FF}
+.pk-bar-row.wait{border-radius:8px;background:rgba(255,255,255,.07)}
+.pk-bar-row span{width:96px;flex-shrink:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pk-bar-row i{flex:1;height:6px;border-radius:3px;background:rgba(255,255,255,.14);overflow:hidden}
+.pk-bar-row u{display:block;height:6px;border-radius:3px;text-decoration:none}
+.pk-bar-row em{width:24px;text-align:right;font-style:normal;font-variant-numeric:tabular-nums}
+.pk-none{font-size:12px;font-weight:600;color:#D9D5F5}
+.pk-car{display:flex;align-items:baseline;gap:10px;padding-top:9px;border-top:1px solid rgba(255,255,255,.14)}
+.pk-car b{font-size:13.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.pk-ft{margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px}
+.pk-ft>span:first-child{font-size:12.5px;font-weight:600;color:#D9D5F5;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pk-bt{display:flex;gap:8px;flex-shrink:0}
+.pk-bt button{height:44px;padding:0 16px;border-radius:22px;border:1px solid rgba(168,159,232,.6);background:transparent;color:#F3F1FF;font:800 13px -apple-system,system-ui,sans-serif;cursor:pointer;-webkit-tap-highlight-color:transparent;white-space:nowrap}
+.pk-bt button.vs{min-width:54px;border:0;background:#A89FE8;color:#1A1640}
+.pk-bt button.vs.on{background:#F3F1FF;box-shadow:0 0 0 2px #A89FE8}
+.pk-bt button:disabled{opacity:.6}
+.pk-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 2px}
+.pk-hint{font-size:11.5px;font-weight:700;color:#B9B3E6}
+.pk-hint b{font-weight:800;color:#D9D5F5;font-variant-numeric:tabular-nums}
+.pk-nav{display:flex;gap:6px;flex-shrink:0}
+.pk-nav button{width:44px;height:36px;border-radius:18px;border:1px solid rgba(255,255,255,.18);background:rgba(13,10,34,.5);color:#F3F1FF;display:flex;align-items:center;justify-content:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.pk-rows{display:flex;flex-direction:column;gap:6px;margin-top:4px}
+.pk-row{height:46px;padding:0 12px;border-radius:14px;border:1px solid rgba(255,255,255,.08);background:rgba(20,16,48,.72);color:#fff;display:flex;align-items:center;gap:10px;text-align:left;font-family:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background .25s ease,border-color .25s ease}
+.pk-row.on{background:rgba(168,159,232,.22);border-color:rgba(168,159,232,.7)}
+.pk-rc{width:42px;flex-shrink:0;height:22px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:800;letter-spacing:.06em}
+.pk-rn{flex:1;min-width:0;font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pk-rl{font-size:11.5px;font-weight:600;color:#D9D5F5;white-space:nowrap}
+.pk-rs{font-size:9.5px;font-weight:800;letter-spacing:.08em;color:#B9B3E6;white-space:nowrap}
+.pk-rs.gold{color:#F2C14E}
+.pk-rs.green{color:#7BE0A6}
+.pk-frozen{align-self:flex-start;height:26px;padding:0 10px;border-radius:13px;display:inline-flex;align-items:center;gap:6px;background:rgba(13,10,34,.66);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);font-size:10.5px;font-weight:700;letter-spacing:.06em;color:#D9D5F5}
+.pk-bt button:focus-visible,.pk-nav button:focus-visible,.pk-row:focus-visible{outline:2px solid #A89FE8;outline-offset:2px}
+/* the team page sits on a lighter sheet: give the stack its own dark bed there */
+.tm-stack{padding:14px 12px 12px;border-radius:22px;background:#120F2E;margin-bottom:12px}
+.tm-stack h3{margin:0 0 10px;font-family:'Instrument Serif',serif;font-weight:400;font-size:24px;color:#fff}
+@media (prefers-reduced-motion:reduce){.pk-stage.in{animation:none}.pk-grid .wait,.pk-bar-row.wait{animation:none}.pk-row{transition:none}}

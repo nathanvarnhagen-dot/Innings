@@ -44,6 +44,8 @@ const START = Date.now();
 const BUDGET_END = START + (parseFloat(process.env.BUDGET_MIN) || 50) * 60000;
 const STOP_AT = FORCE ? BUDGET_END : Math.min(BUDGET_END, CUTOFF);
 const POOL = parseInt(process.env.POOL, 10) || 8;
+// v2 (v7.109.0): career and by-age lines no longer count a split season twice — files saved before that are refetched once the fixed build is live
+const SNAP_V = 2;
 const MLB_TEAMS = [108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 158];
 const UA = { 'User-Agent': 'innings-lockout-snapshot/1.0 (+https://innings-zeta.vercel.app)', 'Accept': 'application/json' };
 
@@ -165,7 +167,7 @@ async function fetchPlayer(id, row, bio, prev) {
     got.savant = true;
   }
 
-  out.at = at;
+  out.at = at; out.v = SNAP_V;
   out.done = got.season && got.hitting && got.pitching && got.career && got.savant;
   return out;
 }
@@ -328,6 +330,18 @@ async function main() {
   // 5. every player's answers: missing files first, then anyone whose team / free-agent status changed
   const prevP = (prevIdx && prevIdx.players) || {};
   const todo = [], have = {};
+  // is the build that answers v2 live yet? (mode=cards shipped with it)
+  let v2Live = null;
+  const isV2Live = async () => {
+    if (v2Live != null) return v2Live;
+    const probe = Object.keys(players)[0];
+    for (let i = 0; i < 9 && timeLeft() > 150000; i++) {
+      const r = await app('mode=cards&ids=' + probe + '&_=' + Date.now(), { tries: 1 });
+      if (r.json && r.json.cards) return (v2Live = true);
+      await sleep(20000);
+    }
+    return (v2Live = false);
+  };
   await pool(Array.from(want), 32, async (id) => {
     const f = await readJson(path.join(OUT, 'p', id + '.json'));
     have[id] = f;
@@ -335,8 +349,13 @@ async function main() {
     const moved = !!(f && now && ((f.status || {}).teamId || 0) !== (now[2] || 0)) || !!(f && now && !!(f.status || {}).fa !== !!now[3]) || !!(now && was && (was[2] !== now[2] || was[3] !== now[3]));
     if (!f) todo.push({ id, why: 0 });
     else if (FULL || moved) todo.push({ id, why: 1 });
+    else if ((f.v || 1) < SNAP_V) todo.push({ id, why: 3 });
     else if (!f.done && (f.tries || 0) < 4) todo.push({ id, why: 2 });
   });
+  if (todo.some(t => t.why === 3) && !(await isV2Live())) {
+    for (let i = todo.length - 1; i >= 0; i--) if (todo[i].why === 3) todo.splice(i, 1);
+    run.v2 = 'fixed build not live yet — older files kept for now';
+  }
   todo.sort((a, b) => a.why - b.why);
   run.todo = todo.length;
   log('players wanted', want.size, '· to fetch', todo.length, '· minutes left', Math.round(timeLeft() / 60000));

@@ -1,0 +1,17 @@
+{
+ "note": "Kept by hand. agreed = deals that are reported but not official with MLB yet (the player stays on the Board with a gold Agreed tag until MLB lists the signing). lockout = when rosters froze; remove it when the lockout ends.",
+ "lockout": {
+  "from": "2026-12-02T04:59:00Z",
+  "label": "Rosters frozen Dec 1 · MLB lockout"
+ },
+ "agreed": [
+  {
+   "id": 650333,
+   "name": "Luis Arraez",
+   "teamId": 147,
+   "terms": "3 yr, $45M",
+   "date": "2026-11-29",
+   "source": "ESPN / MLB.com reports; pending a physical"
+  }
+ ]
+}

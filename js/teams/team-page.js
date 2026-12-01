@@ -233,6 +233,7 @@ function _tmRender() {
     ? '<div id="tm-sched">' + (_tmIsWeekly(d.league) ? _tmWeeksHtml(d) : _tmCalendarHtml(d, s)) + '</div>'
     : _tmRosterHtml(d, s);
   el.innerHTML = '<div class="tm-wrap">' + _tmHeroHtml(d) + body + '</div>';
+  if (typeof pkMount === 'function') pkMount(el); // v7.109.0: the roster's player stack
 }
 
 function _tmHeroHtml(d) {
@@ -265,12 +266,31 @@ function _tmHeroHtml(d) {
     '</div><div class="tm-hero-side">' + next + cal + '</div></div>';
 }
 
+// v7.109.0: an MLB roster opens with its players as a stack you swipe through
+// (js/games/player-stack.js); the full list stays right under it.
+function _tmStackHtml(d, grp) {
+  if (d.league !== 'mlb' || typeof pkHtml !== 'function') return '';
+  var t = d.team || {}, L = null;
+  try { L = typeof _teamLook === 'function' ? _teamLook('mlb', t.name || '', t.abbr || null) : null; } catch (e) {}
+  L = L || { bg: '#3D3580', fg: '#FFFFFF' };
+  var tint = typeof pkTint === 'function' ? pkTint(L.bg, L.accent) : L.bg, items = [];
+  d.groups.forEach(function (g) {
+    if (grp !== 'All' && g.label !== grp) return;
+    g.players.forEach(function (p) {
+      if (!p.id || !p.name) return;
+      items.push({ id: p.id, name: p.name, pos: p.pos || '', chip: p.jersey ? '#' + p.jersey : (t.abbr || ''), chipBg: L.bg, chipFg: L.fg, tint: tint, tag: g.label ? String(g.label).replace(/s$/, '').toUpperCase() : '', big: p.jersey || '', note: '', foot: '', btns: '',
+        rowChip: p.jersey ? '#' + p.jersey : (p.pos || ''), rowBg: L.bg, rowFg: L.fg });
+    });
+  });
+  if (!items.length) return '';
+  return '<div class="tm-stack"><h3>Swipe the roster</h3>' + pkHtml('tm:' + (t.id || t.abbr || 'x') + ':' + grp, items, { rows: false, label: (t.short || t.name || 'Team') + ' roster', open: function (it) { if (it && typeof openPlayerLinkSheet === 'function') openPlayerLinkSheet(it.name, it.id, 'mlb'); } }) + '</div>';
+}
 function _tmRosterHtml(d, s) {
   if (!d.groups.length) return '<div class="tm-card"><div class="tm-empty" style="padding:24px 10px"><b>No roster yet</b><div>The roster for this team isn\'t available right now.</div></div></div>';
   var grp = s.grp;
   if (grp !== 'All' && !d.groups.some(function (g) { return g.label === grp; })) grp = 'All';
   var total = d.groups.reduce(function (n, g) { return n + g.players.length; }, 0);
-  var h = '<div class="tm-card">';
+  var h = _tmStackHtml(d, grp) + '<div class="tm-card">';
   if (d.groups.length > 1) {
     h += '<div class="tm-filters">' + ['All'].concat(d.groups.map(function (g) { return g.label; })).map(function (l) {
       return '<button class="' + (l === grp ? 'on' : '') + '" data-grp="' + _escapeHtml(l) + '" onclick="tmFilter(this.dataset.grp)">' + _escapeHtml(l) + '</button>';

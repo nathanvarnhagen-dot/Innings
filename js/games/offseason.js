@@ -21,8 +21,13 @@
 // (breaks-weeks-and-flourishes.js), _escapeHtml, _todayLocal, _ghLastName.
 // v7.102.0: games-deck.js calls hsDeck() to put this page on the MLB Games
 // page whenever baseball is off and the day has no games.
+// v7.109.0: players are a stack you swipe through (player-stack.js) — the
+// Board's free agents, the Hot Stove's moves, and a club's 40-man under the
+// team lens. data/mlb-offseason.json adds deals that are reported but not
+// official yet ("Agreed") and the lockout line.
 
 window._hs = window._hs || { view: 'board', pos: 'all', team: null, boardMore: false, data: null, at: 0, loading: false, filter: 'all', more: false, pick: 0, base: null, rep: {}, picks: null, picksAt: 0, fav: null, q: '' };
+window._hs.roster = window._hs.roster || {}; // v7.109.0: a club's 40-man, by team id (the team lens' roster stack)
 var HS_TTL = 5 * 60e3, HS_RECENT = 'innings_hs_recent';
 var HS_KIND = { sign: 'SIGNED', trade: 'TRADE', fa: 'FREE AGENT', claim: 'CLAIMED', release: 'RELEASED', retire: 'RETIRED', dfa: 'DFA' };
 
@@ -111,6 +116,7 @@ function _hsSyncInner(el) {
 }
 function _hsLoad(force) {
   var H = window._hs;
+  _hsOffLoad();
   if (H.loading || (!force && H.data && Date.now() - H.at < HS_TTL)) return;
   H.loading = true;
   fetch('/api/mlb?mode=hotstove&date=' + encodeURIComponent(_hsToday())).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
@@ -487,14 +493,18 @@ function _hsRender() {
     out += '<div class="hs-hd"><h3 class="hs-h2">Hot Stove</h3><span class="hs-mut">' + (D ? (function () { var c = D.moves.filter(function (m) { return m.date === today; }).length; return c ? c + (c === 1 ? ' move today' : ' moves today') : ''; })() : '') + '</span></div>';
     var F = [['all', 'All'], ['mine', 'My teams'], ['sign', 'Signings'], ['trade', 'Trades'], ['fa', 'Free agents']];
     out += '<div class="hs-chips" role="group" aria-label="Show">' + F.map(function (f) { return '<button type="button" class="hs-chip' + (H.filter === f[0] ? ' on' : '') + '" aria-pressed="' + (H.filter === f[0]) + '" onclick="hsFilter(' + _hsA(f[0]) + ')">' + f[1] + '</button>'; }).join('') + '</div>';
+    out += _hsFrozenHtml();
     out += baseHtml;
     if (!D) {
       out += _hsWaitHtml();
     } else {
       var list = _hsFiltered(), hero = H.filter === 'fa' ? null : _hsHero(list);
-      if (hero) out += _hsHeroHtml(hero);
+      // v7.109.0: every player who moved, as a stack — the biggest move of the week on top
+      var sItems = _hsStoveItems(list, hero);
+      if (sItems.length) out += pkHtml('hss:' + H.filter, sItems, { rows: false, label: 'Hot Stove moves', open: _hsPkOpen, onShow: _hsStoveShow });
       if (H.filter === 'all' || H.filter === 'fa') out += _hsPickHtml();
-      var rows = list.filter(function (m) { return m !== hero; });
+      if (sItems.length) out += '<div class="hs-hd"><h3 class="hs-h2">Every move</h3><span class="hs-mut">' + list.length + '</span></div>';
+      var rows = list;
       var show = H.more ? rows.slice(0, 120) : rows.slice(0, 12);
       if (H.filter === 'mine' && !((H.fav || {}).favorite || ((H.fav || {}).following || []).length)) out += '<div class="hs-list"><div class="hs-empty">Pick your teams with the gear up top and their moves show here.</div></div>';
       else out += '<div class="hs-list">' + (show.length ? show.map(_hsRowHtml).join('') : '<div class="hs-empty">Nothing here yet.</div>') +
@@ -503,6 +513,7 @@ function _hsRender() {
   }
   out += '</div>';
   el.innerHTML = out;
+  if (typeof pkMount === 'function') pkMount(el);
   chipAt.forEach(function (c) { if (!c[1]) return; var n = el.querySelector('.hs-chips[aria-label="' + c[0] + '"]'); if (n) n.scrollLeft = c[1]; });
   if (typeof window._noDrift === 'function') window._noDrift();
   _hsRailMark();
@@ -568,7 +579,7 @@ function _hsTeamTally(tid) {
   });
   // re-signed with the same club: not out after all
   D.moves.forEach(function (m) { if (m.kind === 'sign' && m.team && m.team.id === tid) delete out[m.player]; });
-  return { inn: Object.keys(inn).length, out: Object.keys(out).length, moves: mv };
+  return { inn: Object.keys(inn).length, out: Object.keys(out).length, moves: mv, innIds: inn };
 }
 function _hsBoardCard(p, rank) {
   var H = window._hs, tid = p.lastTeam, L = _hsLook({ id: tid, name: '' }), kind = _hsKindOf(p);
@@ -592,6 +603,7 @@ function _hsBoardHtml(baseHtml) {
     '<button type="button" class="hb-ic" aria-label="Search any player" onclick="hsView(\'players\',true)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button></span></div>';
   var P = [['all', 'All'], ['sp', 'SP'], ['rp', 'RP'], ['c', 'C'], ['if', 'IF'], ['of', 'OF']];
   out += '<div class="hb-seg" role="group" aria-label="Position">' + P.map(function (x) { var on = (H.pos || 'all') === x[0]; return '<button type="button" class="' + (on ? 'on' : '') + '" aria-pressed="' + on + '" onclick="hsPos(' + _hsA(x[0]) + ')">' + x[1] + '</button>'; }).join('') + '</div>';
+  out += _hsFrozenHtml();
   out += baseHtml || '';
   if (!D) return out + _hsWaitHtml();
   var ranked = (D.fas || []).map(_hsP).filter(Boolean).map(function (p, i) { return { p: p, rank: i + 1 }; });
@@ -601,10 +613,10 @@ function _hsBoardHtml(baseHtml) {
     out += '<div class="hb-team"><div><small>' + _hsE(ab) + ' · THIS OFFSEASON</small><b>' + tally.inn + ' in · ' + tally.out + ' out · ' + mineFa.length + ' unsigned</b></div><button type="button" class="hb-ghost" onclick="hsLensPick(0)">All teams</button></div>';
   }
   var list = mineFa.filter(function (x) { return _hsPosOk(x.p, H.pos); });
-  var show = H.boardMore ? list : list.slice(0, 12);
-  if (show.length) out += show.map(function (x) { return _hsBoardCard(x.p, x.rank); }).join('');
+  // v7.109.0: the free agents are a stack you swipe through (js/games/player-stack.js), every one of them listed under it
+  if (list.length) out += pkHtml('hsb:' + (tid || 0) + ':' + (H.pos || 'all'), list.map(function (x) { return _hsBoardItem(x.p, x.rank); }), { rows: true, limit: 12, label: 'Unsigned free agents', open: _hsPkOpen });
   else out += '<div class="hs-list"><div class="hs-empty">' + (tid ? 'None of their free agents ' + ((H.pos || 'all') === 'all' ? 'is' : 'at that spot is') + ' still unsigned.' : 'Nobody at that spot is still unsigned.') + '</div></div>';
-  if (list.length > show.length) out += '<button type="button" class="hb-ghost wide" onclick="hsBoardMore()">Show ' + (list.length - show.length) + ' more</button>';
+  if (tid) out += _hsRosterHtml(tid, ab, tally);
   if (tid && tally.moves.length) out += '<div class="hs-hd"><h3 class="hs-h2">Their moves</h3><span class="hs-mut">' + tally.moves.length + '</span></div><div class="hs-list">' + tally.moves.slice(0, 20).map(_hsRowHtml).join('') + '</div>';
   return out;
 }
@@ -831,3 +843,162 @@ function hsRailPick(key) {
     _gsPhasePaint = function () { var r = prevP.apply(this, arguments); try { var s = document.getElementById('screen-games'); if (s && s.classList.contains('active')) hsSync(); } catch (e) {} return r; };
   }
 })();
+
+
+// ══ v7.109.0: THE PLAYER STACK ON THIS PAGE ═══════════════════════════════
+// The Board, the Hot Stove and a club's roster hand their players to
+// js/games/player-stack.js as cards. MLB only says a player signed once the
+// deal is official, so data/mlb-offseason.json (kept by hand) lists the deals
+// that are reported but not official — those players stay on the Board with
+// a gold "Agreed" tag — and says when a lockout has frozen the rosters.
+function _hsOffLoad() {
+  var H = window._hs, day = _hsToday();
+  if (H.offDay === day) return;
+  H.offDay = day;
+  fetch('/data/mlb-offseason.json?d=' + encodeURIComponent(day)).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+    if (!d) { H.offDay = null; return; }
+    H.off = d;
+    _hsRender();
+  }).catch(function () { H.offDay = null; });
+}
+function _hsAgreed(pid) {
+  var o = window._hs.off, D = window._hs.data;
+  if (!o || !o.agreed || !D) return null;
+  // once MLB makes it official he leaves the unsigned list and this no longer applies
+  if ((D.fas || []).indexOf(+pid) < 0) return null;
+  for (var i = 0; i < o.agreed.length; i++) if (String(o.agreed[i].id) === String(pid) && o.agreed[i].teamId) return o.agreed[i];
+  return null;
+}
+function _hsLocked() {
+  var o = window._hs.off, L = o && o.lockout;
+  if (!L || !L.from) return null;
+  var t = Date.parse(L.from);
+  return isFinite(t) && Date.now() >= t && (!L.until || Date.now() < Date.parse(L.until)) ? L : null;
+}
+function _hsFrozenHtml() {
+  var L = _hsLocked();
+  if (!L) return '';
+  return '<div class="pk-frozen"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>' + _hsE(L.label || 'Rosters frozen · MLB lockout') + '</div>';
+}
+function _hsPkLook(tid) {
+  var L = _hsLook({ id: tid, name: '' }), known = !!(tid && _hsAbbr(tid));
+  return { ab: known ? (_hsAbbr(tid) || L.abbr || '') : '', bg: L.bg, fg: L.fg, tint: typeof pkTint === 'function' ? pkTint(L.bg, L.accent) : L.bg };
+}
+function _hsBasic(p) {
+  if (!p) return [];
+  if (_hsKindOf(p) === 'pit' && p.pit) return [['ERA', p.pit.era || '—'], ['WHIP', p.pit.whip || '—'], ['IP', p.pit.ip], ['K', p.pit.so], ['W-L', p.pit.w + '-' + p.pit.l], ['SV', p.pit.sv]];
+  if (p.bat) return [['AVG', p.bat.avg || '—'], ['OBP', p.bat.obp || '—'], ['SLG', p.bat.slg || '—'], ['OPS', p.bat.ops || '—'], ['HR', p.bat.hr], ['RBI', p.bat.rbi]];
+  return [];
+}
+function _hsShortDay(d) { var t = Date.parse(String(d || '') + 'T12:00:00'); return isFinite(t) ? new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : ''; }
+function _hsVsBtn(p) {
+  var H = window._hs, held = H.base && String(H.base.id) === String(p.id);
+  return '<button type="button" class="vs' + (held ? ' on' : '') + '" aria-pressed="' + !!held + '" aria-label="' + _hsE('Compare ' + p.name) + '" onclick="hsCmp(' + p.id + ',' + _hsA(p.name) + ',' + _hsA(_hsKindOf(p)) + ')">vs</button>';
+}
+function _hsPkOpen(it) { if (it) hsCard(it.id, it.name); }
+function _hsBoardItem(p, rank) {
+  var ag = _hsAgreed(p.id), last = _hsPkLook(p.lastTeam), to = ag ? _hsPkLook(ag.teamId) : null, L = to || last;
+  var all = _hsPicksFor(p.id), mine = _hsMyPick(p.id), friends = all.filter(function (x) { return x.name !== 'You'; }).length;
+  var pk = mine ? 'You: ' + mine + (friends ? ' · ' + friends + (friends === 1 ? ' friend in' : ' friends in') : '') : friends ? friends + (friends === 1 ? ' friend picked' : ' friends picked') : 'No picks yet';
+  var note = ag ? [ag.date ? 'Reported ' + _hsShortDay(ag.date) : 'Reported', ag.terms, 'not official yet'].filter(Boolean).join(' · ') : (last.ab ? 'Last with ' + last.ab : '');
+  return {
+    id: p.id, name: p.name, pos: _hsRole(p), age: p.age, chip: ag && last.ab ? last.ab + ' → ' + to.ab : (ag ? to.ab : last.ab), chipBg: L.bg, chipFg: L.fg, tint: L.tint,
+    tag: ag ? 'AGREED · ' + to.ab : 'UNSIGNED', tagKind: ag ? 'gold' : '', big: rank, note: note, noteGold: !!ag, foot: pk,
+    btns: (ag ? '' : '<button type="button" aria-label="' + _hsE('Where does ' + p.name + ' sign?') + '" onclick="hsTeams(' + p.id + ')">' + (mine ? 'Change' : 'Pick') + '</button>') + _hsVsBtn(p),
+    line: _hsLine(p), short: ag ? 'AGREED ' + to.ab : '', shortKind: ag ? 'gold' : '', rowChip: last.ab || '—', rowBg: last.bg, rowFg: last.fg, basic: _hsBasic(p)
+  };
+}
+// every player who moved, newest first, the week's biggest move on top; a player shows once (his latest move)
+function _hsStoveItems(list, hero) {
+  var H = window._hs, out = [], seen = {};
+  var add = function (m, pid, to, from) {
+    var p = _hsP(pid);
+    if (!p || seen[pid]) return;
+    seen[pid] = 1;
+    var when = _hsWhen(m.date), T = to ? _hsPkLook(to.id) : null, F = from ? _hsPkLook(from.id) : (p.lastTeam ? _hsPkLook(p.lastTeam) : null);
+    var it = { id: p.id, name: p.name, pos: _hsRole(p), age: p.age, big: '', basic: _hsBasic(p), btns: _hsVsBtn(p), move: m, foot: '' };
+    var L = T || F || _hsPkLook(0);
+    if (m.kind === 'sign') {
+      var stays = to && p.lastTeam === to.id;
+      it.tag = 'SIGNED'; it.tagKind = 'green';
+      it.note = (stays ? 'Re-signed with ' + (to.name || T.ab) : (F && F.ab && F.ab !== T.ab ? F.ab + ' → ' + T.ab : 'Signed with ' + (to.name || T.ab))) + ' · ' + when;
+      var called = _hsPicksFor(pid).filter(function (x) { return x.abbr === T.ab; }).map(function (x) { return x.name; });
+      var rp = H.rep[_hsRepKey(m)];
+      if (called.length) it.foot = 'Called it: ' + called.join(', ');
+      else if (!stays && rp && rp.player) it.foot = 'Takes over from ' + rp.player.name;
+      if (!stays && rp && rp.player) it.btns = '<button type="button" class="vs" aria-label="' + _hsE('Compare ' + p.name + ' with ' + rp.player.name) + '" onclick="hsCmpPair(' + p.id + ',' + _hsA(p.name) + ',' + rp.player.id + ',' + _hsA(rp.player.name) + ',' + _hsA(_hsKindOf(p)) + ')">vs ' + _hsE(_hsLast(rp.player.name)) + '</button>';
+      it.stays = stays;
+    } else if (m.kind === 'claim') {
+      it.tag = 'CLAIMED'; it.tagKind = 'green'; it.note = (from && from.name ? 'Off waivers from ' + from.name : 'Off waivers') + ' · ' + when;
+    } else if (m.kind === 'trade') {
+      it.tag = 'TRADE'; it.tagKind = 'lav'; it.note = (F && F.ab ? F.ab + ' → ' : 'Traded to ') + (T ? T.ab : '') + ' · ' + when;
+    } else {
+      // free agent, released, retired, designated: lit in the club he left
+      L = (to ? T : F) || L;
+      var ag = m.kind === 'fa' ? _hsAgreed(pid) : null;
+      if (ag) { var A = _hsPkLook(ag.teamId); it.tag = 'AGREED · ' + A.ab; it.tagKind = 'gold'; it.noteGold = true; it.note = [ag.date ? 'Reported ' + _hsShortDay(ag.date) : 'Reported', ag.terms, 'not official yet'].filter(Boolean).join(' · '); L = A; }
+      else { it.tag = HS_KIND[m.kind] || ''; it.note = ({ fa: 'Left ', release: 'Released by ', retire: 'Retired · last with ', dfa: 'Designated by ' }[m.kind] || '') + (L.ab || (to && to.name) || '') + ' · ' + when; }
+    }
+    it.chip = L.ab; it.chipBg = L.bg; it.chipFg = L.fg; it.tint = L.tint;
+    out.push(it);
+  };
+  (hero ? [hero].concat(list.filter(function (m) { return m !== hero; })) : list).forEach(function (m) {
+    if (m.kind === 'trade') {
+      var sides = m.teams || [];
+      sides.forEach(function (sd) {
+        var other = sides.filter(function (x) { return x !== sd; })[0];
+        (sd.gets || []).forEach(function (pid) { add(m, pid, sd.team, other && other.team); });
+      });
+    } else add(m, m.player, m.team, m.from);
+  });
+  return out;
+}
+// the signing on top: find who he takes over from, quietly (no page redraw mid-swipe)
+function _hsStoveShow(it) {
+  var H = window._hs, m = it && it.move;
+  if (!m || m.kind !== 'sign' || it.stays || !m.team) return;
+  var k = _hsRepKey(m), p = _hsP(m.player);
+  if (!p || H.rep[k]) return;
+  H.rep[k] = { loading: true };
+  var pit = _hsKindOf(p) === 'pit', role = pit ? (p.pit && p.pit.g && p.pit.gs >= p.pit.g / 2 ? 'sp' : 'rp') : '';
+  fetch('/api/mlb?mode=replaces&teamId=' + m.team.id + '&pos=' + encodeURIComponent(pit ? 'P' : (p.pos || '')) + '&role=' + role + '&exclude=' + p.id + '&season=' + ((H.data && H.data.season) || ''))
+    .then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+      H.rep[k] = { player: (d && d.player) || null, how: d && d.how };
+      var rp = H.rep[k].player;
+      if (!rp) return;
+      if (!/^Called it/.test(it.foot || '')) it.foot = 'Takes over from ' + rp.name;
+      it.btns = '<button type="button" class="vs" aria-label="' + _hsE('Compare ' + p.name + ' with ' + rp.name) + '" onclick="hsCmpPair(' + p.id + ',' + _hsA(p.name) + ',' + rp.id + ',' + _hsA(rp.name) + ',' + _hsA(_hsKindOf(p)) + ')">vs ' + _hsE(_hsLast(rp.name)) + '</button>';
+      var key = 'hss:' + H.filter, S = window._pk && window._pk.s[key];
+      if (!S || !S.stage || !S.stage.isConnected) return;
+      if (S.drag || S.busy || S.p) S.dirty = true; else _pkPaint(key);
+    }).catch(function () { H.rep[k] = { player: null }; });
+}
+// a club's 40-man under the team lens
+function _hsRosterLoad(tid) {
+  var H = window._hs;
+  if (H.roster[tid]) return;
+  H.roster[tid] = { loading: true };
+  fetch('/api/mlb?mode=team&teamId=' + tid).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+    var list = [];
+    var order = ['Catchers', 'Infielders', 'Outfielders', 'Designated hitters', 'Two-way', 'Pitchers'];
+    ((d && d.groups) || []).slice().sort(function (a, b) { var x = order.indexOf(a.label), y = order.indexOf(b.label); return (x < 0 ? 9 : x) - (y < 0 ? 9 : y); })
+      .forEach(function (g) { (g.players || []).forEach(function (p) { if (p && p.id && p.name) list.push({ id: p.id, name: p.name, pos: p.pos || '', jersey: p.jersey || '' }); }); });
+    if (list.length) H.roster[tid] = { players: list }; else delete H.roster[tid];
+    if (H.team === tid && (H.view || 'board') === 'board') _hsRender();
+  }).catch(function () { delete H.roster[tid]; });
+}
+function _hsRosterHtml(tid, ab, tally) {
+  var H = window._hs, R = H.roster[tid], L = _hsPkLook(tid);
+  var hd = '<div class="hs-hd"><h3 class="hs-h2">' + _hsE(ab) + ' roster</h3><span class="hs-mut">' + (R && R.players ? R.players.length + ' on the 40-man' : '') + '</span></div>';
+  if (!R) { _hsRosterLoad(tid); return hd + '<div class="hs-skel" aria-label="Loading"></div>'; }
+  if (!R.players) return hd + '<div class="hs-skel" aria-label="Loading"></div>';
+  var inn = (tally && tally.innIds) || {};
+  var items = R.players.map(function (p) {
+    var isNew = !!inn[p.id], fake = { id: p.id, name: p.name, pos: p.pos, pit: p.pos === 'P' ? {} : null };
+    return { id: p.id, name: p.name, pos: p.pos, chip: p.jersey ? '#' + p.jersey : L.ab, chipBg: L.bg, chipFg: L.fg, tint: L.tint,
+      tag: isNew ? 'NEW' : '40-MAN', tagKind: isNew ? 'green' : '', big: p.jersey || '', note: isNew ? 'Joined this offseason' : '', foot: '',
+      btns: _hsVsBtn(fake), short: isNew ? 'NEW' : '', shortKind: 'green', rowChip: p.jersey ? '#' + p.jersey : (p.pos || L.ab), rowBg: L.bg, rowFg: L.fg };
+  });
+  return hd + pkHtml('hsr:' + tid, items, { rows: true, limit: 8, label: ab + ' roster', open: _hsPkOpen });
+}
+

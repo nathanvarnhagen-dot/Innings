@@ -1260,13 +1260,14 @@ async function _careerCard(id, host) {
   // champions by team id and year, from the history file
   const champ = {};
   if (base && base.teams) Object.keys(base.teams).forEach(tid => base.teams[tid].seasons.forEach(x => { if ((x[6] || '').indexOf('C') !== -1) champ[tid + ':' + x[0]] = 1; }));
-  const by = {}, teamSeasons = {};
+  const by = {}, teamSeasons = {}, comb = _cmpCombYears(yby);
   _cmpSplits(yby).forEach(sp => {
     if (sp.sport && sp.sport.id && sp.sport.id !== 1) return;
     const y = +sp.season, st = sp.stat || {}, t = sp.team || {};
     if (!y) return;
     const b = by[y] || (by[y] = { y: y, teams: [], champ: false, g: 0, gs: 0, ab: 0, h: 0, hr: 0, rbi: 0, bb: 0, hbp: 0, sf: 0, tb: 0, w: 0, l: 0, sv: 0, outs: 0, er: 0, k: 0, pbb: 0, ph: 0 });
     if (t.id) { b.teams.push(t.id); teamSeasons[t.id] = (teamSeasons[t.id] || 0) + 1; if (champ[t.id + ':' + y]) b.champ = true; }
+    if (comb[y] && t.id) return; // v7.109.0: that year's combined line carries the numbers
     b.g += +st.gamesPlayed || 0; b.gs += +st.gamesStarted || 0;
     if (pit) { b.w += +st.wins || 0; b.l += +st.losses || 0; b.sv += +st.saves || 0; b.outs += _cmpOuts(st); b.er += +st.earnedRuns || 0; b.k += +st.strikeOuts || 0; }
     else { b.ab += +st.atBats || 0; b.h += +st.hits || 0; b.hr += +st.homeRuns || 0; b.rbi += +st.rbi || 0; }
@@ -1420,12 +1421,21 @@ function _cmpAgeIn(birth, season) {
 }
 // Season-by-season lines (teams added together) and the career so far at
 // every age; OPS+/ERA+ through an age weight each season by PA/innings.
+// v7.109.0: a season split between clubs comes as one line per club PLUS a
+// combined line (no team). Adding them all up counted that year twice, so the
+// years that have a combined line use it alone.
+function _cmpCombYears(yby) {
+  const c = {};
+  _cmpSplits(yby).forEach(s => { if ((!s.sport || !s.sport.id || s.sport.id === 1) && +s.season && !(s.team && s.team.id)) c[+s.season] = 1; });
+  return c;
+}
 async function _cmpByAge(yby, group, birth, awards) {
-  const by = {};
+  const by = {}, comb = _cmpCombYears(yby);
   _cmpSplits(yby).forEach(s => {
     if (s.sport && s.sport.id && s.sport.id !== 1) return;
     const st = s.stat || {}, y = +s.season;
     if (!y) return;
+    if (comb[y] && s.team && s.team.id) return;
     const b = by[y] || (by[y] = { g: 0, gs: 0, pa: 0, ab: 0, h: 0, hr: 0, rbi: 0, bb: 0, hbp: 0, sf: 0, tb: 0, w: 0, l: 0, sv: 0, outs: 0, er: 0, k: 0, ph: 0 });
     b.g += +st.gamesPlayed || 0; b.gs += +st.gamesStarted || 0;
     if (group === 'pitching') { b.w += +st.wins || 0; b.l += +st.losses || 0; b.sv += +st.saves || 0; b.outs += _cmpOuts(st); b.er += +st.earnedRuns || 0; b.k += +st.strikeOuts || 0; b.bb += +st.baseOnBalls || 0; b.ph += +st.hits || 0; }
@@ -2539,6 +2549,11 @@ async function sprint(id, year) {
   return r ? num(r.sprint_speed) : null;
 }
 
+// v7.109.0: a player's percentile rows for mode=cards (the league tables are cached per instance)
+global.__inningsPct = async function (id, year) {
+  const [b, p] = await Promise.all([percentileRow('batter', id, year).catch(() => null), percentileRow('pitcher', id, year).catch(() => null)]);
+  return { batter: pctList(b, BATTER_PCT), pitcher: pctList(p, PITCHER_PCT) };
+};
 return async function handler(req, res) {
   const mode = req.query.smode || req.query.mode;
   const year = yearOf(req.query.year);
@@ -3270,8 +3285,101 @@ async function _lkStatus(req, res) {
     live: { giants40Man: ros && ros.roster ? ros.roster.length : null, probe: probeId ? { id: +probeId, snapshotName: P[probeId][0], liveName: (lp && lp.fullName) || null } : null }
   });
 }
+
+// ── PLAYER STACK CARDS (v7.109.0) ─────────────────────────────────────────
+// GET /api/mlb?mode=cards&ids=<id,id,…>  (up to 12)
+// What one card of the player stack shows, for several players at once: age,
+// height, bats/throws, debut, six numbers from the season just played, three
+// Statcast percentiles and his career line. One MLB call for all of them;
+// anyone MLB doesn't answer for (or has no line for) comes from the lockout
+// snapshot.
+function _cdSplit(p, group, type) {
+  const b = ((p && p.stats) || []).filter(x => x && x.group && x.group.displayName === group && x.type && x.type.displayName === type)[0];
+  const sp = (b && b.splits) || [];
+  if (!sp.length) return null;
+  return (sp.filter(x => !x.team)[0] || sp[sp.length - 1]).stat || null;
+}
+function _cdStats(kind, st) {
+  if (!st) return null;
+  if (kind === 'pit') return (st.inningsPitched || st.gamesPitched || st.ip) ? [['ERA', st.era], ['WHIP', st.whip], ['IP', st.inningsPitched || st.ip], ['K', st.strikeOuts != null ? st.strikeOuts : st.k], ['W-L', (st.wins != null ? st.wins : st.w) + '-' + (st.losses != null ? st.losses : st.l)], ['SV', st.saves != null ? st.saves : st.sv]].map(x => [x[0], x[1] == null ? '—' : String(x[1])]) : null;
+  return (st.plateAppearances || st.pa) ? [['AVG', st.avg], ['OBP', st.obp], ['SLG', st.slg], ['OPS', st.ops], ['HR', st.homeRuns != null ? st.homeRuns : st.hr], ['RBI', st.rbi]].map(x => [x[0], x[1] == null ? '—' : String(x[1])]) : null;
+}
+function _cdNum(n) { return n == null ? null : String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+function _cdCareer(kind, st) {
+  if (!st) return null;
+  if (kind === 'pit') {
+    const w = st.wins != null ? st.wins : st.w, l = st.losses != null ? st.losses : st.l, k = st.strikeOuts != null ? st.strikeOuts : st.k, sv = st.saves != null ? st.saves : st.sv;
+    if (w == null && !st.era) return null;
+    return [w + '-' + l, st.era ? st.era + ' ERA' : null, k != null ? _cdNum(k) + ' K' : null, sv >= 50 ? sv + ' SV' : null].filter(Boolean).join(' · ');
+  }
+  const hr = st.homeRuns != null ? st.homeRuns : st.hr, h = st.hits != null ? st.hits : st.h;
+  if (!st.avg && h == null) return null;
+  return [st.avg || null, hr != null ? hr + ' HR' : null, h != null ? _cdNum(h) + ' H' : null].filter(Boolean).join(' · ');
+}
+function _cdKind(pos, hasPit, hasBat) { return pos === 'P' || (pos === 'TWP' && hasPit && !hasBat) ? 'pit' : 'bat'; }
+function _cdLive(p, yr, pct) {
+  const pos = _cmpPos(p), sh = _cdSplit(p, 'hitting', 'season'), spi = _cdSplit(p, 'pitching', 'season');
+  const kind = _cdKind(pos, !!(spi && (spi.inningsPitched || spi.gamesPitched)), !!(sh && sh.plateAppearances));
+  const fa = _mlbIsFa(p), act = _mlbStillPlaying(p);
+  const list = pct ? (kind === 'pit' ? pct.pitcher : pct.batter) : [];
+  return { id: p.id, name: p.fullName || null, pos: pos, kind: kind, age: p.currentAge != null ? p.currentAge : null, ht: p.height || null,
+    bt: [(p.batSide && p.batSide.code) || null, (p.pitchHand && p.pitchHand.code) || null].filter(Boolean).join('/') || null,
+    debut: p.mlbDebutDate ? String(p.mlbDebutDate).slice(0, 4) : null, num: p.primaryNumber || null,
+    teamId: act && !fa ? ((p.currentTeam && p.currentTeam.id) || null) : null, season: yr,
+    st: _cdStats(kind, kind === 'pit' ? spi : sh), car: _cdCareer(kind, _cdSplit(p, kind === 'pit' ? 'pitching' : 'hitting', 'career')),
+    pct: (list || []).slice(0, 3).map(x => [x.label, x.pct]) };
+}
+function _cdFrozen(d) {
+  if (!d || !d.name) return null;
+  const b = d.bio || {}, s = d.season || {}, c = (d.career && d.career.career) || null, sv = d.savant || {};
+  const kind = _cdKind(b.pos, !!s.pitching, !!(s.hitting && s.hitting.pa));
+  const list = ((kind === 'pit' ? sv.pitcher : sv.batter) || {}).percentiles || [];
+  return { id: d.id, name: d.name, pos: b.pos || null, kind: kind, age: b.age != null ? b.age : null, ht: b.height || null,
+    bt: [b.bats, b.throws].filter(Boolean).join('/') || null, debut: b.debut ? String(b.debut).slice(0, 4) : null, num: b.jersey || null,
+    teamId: (d.status && d.status.teamId) || null, season: s.season || null,
+    st: _cdStats(kind, kind === 'pit' ? s.pitching : s.hitting), car: d.career && d.career.group === (kind === 'pit' ? 'pitching' : 'hitting') ? _cdCareer(kind, c) : null,
+    pct: list.slice(0, 3).map(x => [x.label, x.pct]), frozen: d.at || true };
+}
+async function _cards(req, res) {
+  const q = req.query || {}, host = _lkHost(req);
+  const ids = Array.from(new Set(String(q.ids || '').split(',').map(x => x.trim()).filter(_lkNum))).slice(0, 12);
+  if (!ids.length) { res.status(400).json({ error: 'Missing ids' }); return; }
+  const yr = _mlbCurSeason();
+  const hyd = 'currentTeam,stats(group=[hitting,pitching],type=[season,career],season=' + yr + ',gameType=R)';
+  let ctl = null;
+  try { ctl = await _lkFile(host, 'control.json', 300000); } catch (e) { ctl = null; }
+  const force = !!(ctl && ctl.force);
+  const budget = (pr, ms) => Promise.race([pr, new Promise(r => setTimeout(() => r(null), ms))]);
+  const [pj, pcts] = await Promise.all([
+    force ? null : budget(_tpGetJson(_CMP_API + '/people?personIds=' + ids.join(',') + '&hydrate=' + encodeURIComponent(hyd)), 7000),
+    force || typeof global.__inningsPct !== 'function' ? [] : Promise.all(ids.map(id => budget(global.__inningsPct(id, yr).catch(() => null), 5000)))
+  ]);
+  const live = {};
+  ((pj && pj.people) || []).forEach(p => { if (p && p.id && p.fullName) live[String(p.id)] = p; });
+  const cards = {};
+  let partial = false;
+  await Promise.all(ids.map(async (id, i) => {
+    let c = live[id] ? _cdLive(live[id], yr, pcts[i]) : null;
+    if (!c || !c.st || !c.car || !c.pct.length) {
+      let f = null;
+      try { f = _cdFrozen(await _lkFile(host, 'p/' + id + '.json', 3600000)); } catch (e) { f = null; }
+      if (f && !c) c = f;
+      else if (f) {
+        // MLB still knows him, but not everything: the snapshot fills the gaps
+        if (!c.st && f.st) { c.st = f.st; c.season = f.season; c.frozen = f.frozen; }
+        if (!c.car && f.car) c.car = f.car;
+        if (!c.pct.length && f.pct.length) c.pct = f.pct;
+        ['age', 'ht', 'bt', 'debut', 'num', 'pos'].forEach(k => { if (c[k] == null && f[k] != null) c[k] = f[k]; });
+      }
+    }
+    if (c) cards[id] = c; else partial = true;
+  }));
+  res.setHeader('Cache-Control', partial ? 's-maxage=60' : 's-maxage=1800, stale-while-revalidate=3600');
+  res.status(200).json({ season: yr, cards: cards });
+}
 module.exports = async function handler(req, res) {
   const q = req.query || {};
+  if (q.mode === 'cards') { try { return await _cards(req, res); } catch (e) { res.status(500).json({ error: 'Cards failed' }); return; } }
   if (q.mode === 'lockout') { try { return await _lkStatus(req, res); } catch (e) { res.status(500).json({ error: 'Lockout status failed' }); return; } }
   const search = q.mode === 'search';
   const want = search ? null : _lkWant(q);

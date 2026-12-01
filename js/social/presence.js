@@ -166,6 +166,18 @@
   // Next bigger build: add an entry at the TOP of WHATS_NEW.
   var WHATS_NEW = [
     {
+      id: 'v7.109.0', at: '2026-12-01T13:30:00-08:00',
+      title: 'Swipe through players',
+      sub: 'Baseball’s players are a stack of cards now, like your games.',
+      items: function () {
+        return [
+          { icon: 'bars', title: 'A card for every player', body: 'On Games › MLB, the Board, the Stove and a team’s roster are piles of team-color cards: last season’s numbers, three Statcast bars and his career line. Swipe up for the next player, down to go back.' },
+          { icon: 'trophy', title: 'Unsigned, Agreed, Signed', body: 'A gold Agreed tag marks a deal that’s been reported but isn’t official with MLB yet. Signed means MLB has made it official.' },
+          { icon: 'history', title: 'Rosters frozen for the lockout', body: 'MLB’s lockout began Dec 1. Innings saved every roster, free agent and player card beforehand, so they all stay put until it ends.' }
+        ];
+      }
+    },
+    {
       id: 'v7.106.0', at: '2026-11-19T00:30:00-08:00',
       title: 'The rail tucks in every sport',
       sub: 'Each league gets its own options, and its own way of getting there.',
