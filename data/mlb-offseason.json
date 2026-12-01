@@ -89,7 +89,8 @@
    "name": "JP Sears",
    "teamId": 134,
    "date": "2026-11-30",
-   "source": "CBS Sports"
+   "source": "ESPN",
+   "terms": "1 yr, $1.75M"
   },
   {
    "id": 642121,
@@ -119,9 +120,9 @@
    "id": 650644,
    "name": "Aaron Civale",
    "teamId": 111,
-   "terms": "1 yr",
+   "terms": "1 yr, $4M",
    "date": "2026-12-01",
-   "source": "CBS Sports"
+   "source": "MLB Trade Rumors, CBS Sports"
   },
   {
    "id": 518886,
@@ -135,13 +136,16 @@
    "name": "Ryan Yarbrough",
    "teamId": 112,
    "terms": "1 yr",
-   "source": "Yahoo Sports"
+   "source": "Yahoo Sports",
+   "date": "2026-11-28"
   },
   {
    "id": 545121,
    "name": "Ildemaro Vargas",
    "teamId": 146,
-   "source": "CBS Sports (terms and contract type not reported)"
+   "source": "ESPN",
+   "terms": "1 yr, $3M",
+   "date": "2026-11-30"
   },
   {
    "id": 660853,
@@ -156,5 +160,5 @@
    "source": "CBS Sports (terms and contract type not reported)"
   }
  ],
- "checked": "2026-12-01T13:30:00-08:00"
+ "checked": "2026-12-01T15:30:00-08:00"
 }
