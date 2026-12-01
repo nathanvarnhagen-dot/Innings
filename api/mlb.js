@@ -2919,8 +2919,9 @@ async function _hsFeed(today) {
   const got = await Promise.all(chunks.map(c => _tpGetJson(_CMP_API + '/people?personIds=' + c.join(',') + '&hydrate=' + encodeURIComponent(hyd))));
   got.forEach(j => ((j && j.people) || []).forEach(p => { people[p.id] = _hsPerson(p); }));
   // v7.112.0: the Board ranks free agents by last season's OPS+ (hitters) and ERA+ (pitchers) — 100 is
-  // league average, on one scale for both. Each is pulled toward 100 by how little he played (150 PA or
-  // 50 IP of league-average play added in), so a ten-inning cameo doesn't top the list. These are the same
+  // league average, on one scale for both. Each is pulled toward 100 by how little he played (200 PA or
+  // 120 IP of league-average play added in; ERA+ counted to 250 at most), so a ten-inning cameo or a
+  // hot 40 innings of relief doesn't top the list. These are the same
   // league-relative figures Compare shows (not park-adjusted). No league averages → last season's playing
   // time, as before.
   const faIds = Object.keys(lastBy).filter(id => lastBy[id].kind === 'fa' && people[id]);
@@ -2931,10 +2932,10 @@ async function _hsFeed(today) {
       const o = people[id], pitcher = o.pos === 'P' || (o.pos === 'TWP' && o.pit && !o.bat);
       if (pitcher && o.pit) {
         const ip = _hsIp(o.pit.ip), era = parseFloat(o.pit.era);
-        if (ip > 0 && isFinite(era)) { o.plus = Math.round(Math.min(400, era > 0 ? 100 * lgP.era / era : 400)); o.plusKind = 'ERA+'; o.rk = 100 + (o.plus - 100) * ip / (ip + 50); }
+        if (ip > 0 && isFinite(era)) { o.plus = Math.round(Math.min(400, era > 0 ? 100 * lgP.era / era : 400)); o.plusKind = 'ERA+'; o.rk = 100 + (Math.min(o.plus, 250) - 100) * ip / (ip + 120); }
       } else if (!pitcher && o.bat && o.bat.pa > 0) {
         const obp = parseFloat(o.bat.obp), slg = parseFloat(o.bat.slg);
-        if (isFinite(obp) && isFinite(slg)) { o.plus = Math.round(100 * (obp / lgH.obp + slg / lgH.slg - 1)); o.plusKind = 'OPS+'; o.rk = 100 + (o.plus - 100) * o.bat.pa / (o.bat.pa + 150); }
+        if (isFinite(obp) && isFinite(slg)) { o.plus = Math.round(100 * (obp / lgH.obp + slg / lgH.slg - 1)); o.plusKind = 'OPS+'; o.rk = 100 + (o.plus - 100) * o.bat.pa / (o.bat.pa + 200); }
       }
       if (o.rk != null) { o.rk = Math.round(o.rk * 10) / 10; plusOk++; }
     });
