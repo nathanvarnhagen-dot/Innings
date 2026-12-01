@@ -21,8 +21,7 @@ on:
     - cron: '20 20-23 1 12 *'
     # Dec 1 — every hour from 4:20 pm to 8:20 pm Pacific (Dec 2 in UTC)
     - cron: '20 0-4 2 12 *'
-    # last looks before the 8:59 pm Pacific deadline
-    - cron: '50 2,3 2 12 *'
+    # last look before the 8:59 pm Pacific deadline
     - cron: '40 4 2 12 *'
 
 permissions:
@@ -30,7 +29,9 @@ permissions:
 
 concurrency:
   group: lockout-snapshot
-  cancel-in-progress: false
+  # a newer run takes over: each run saves the rosters within minutes, then
+  # resumes the player files where the last one stopped
+  cancel-in-progress: true
 
 jobs:
   snapshot:
@@ -38,20 +39,21 @@ jobs:
     timeout-minutes: 80
     steps:
       - uses: actions/checkout@v4
-      - name: Take the snapshot
+      # Rosters, free agents, signings, team pages and the Hot Stove first —
+      # saved within a few minutes — then the long pass over every player.
+      - name: Quick pass (rosters, free agents, team pages)
+        run: node scripts/lockout-snapshot.mjs
+        env:
+          BUDGET_MIN: '3'
+        continue-on-error: true
+      - name: Save it to the repo
+        run: bash scripts/lockout-save.sh
+      - name: Long pass (every player's card)
         run: node scripts/lockout-snapshot.mjs
         env:
           FULL: ${{ inputs.full }}
+          BUDGET_MIN: '42'
         continue-on-error: true
       - name: Save it to the repo
-        run: |
-          git config user.name "Innings snapshot"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A data/lockout
-          if git diff --cached --quiet; then echo "Nothing new to save."; exit 0; fi
-          git commit -q -m "Lockout snapshot $(date -u +%Y-%m-%dT%H:%MZ)"
-          for i in 1 2 3 4 5; do
-            git pull -q --rebase origin main && git push -q origin HEAD:main && exit 0
-            sleep 6
-          done
-          exit 1
+        if: always()
+        run: bash scripts/lockout-save.sh
