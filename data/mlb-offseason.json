@@ -96,7 +96,7 @@
    "id": 642121,
    "name": "Cole Sulser",
    "teamId": 113,
-   "terms": "$1.25M",
+   "terms": "1 yr, $1.25M",
    "date": "2026-11-30",
    "source": "CBS Sports"
   },
@@ -151,13 +151,15 @@
    "id": 660853,
    "name": "Enyel De Los Santos",
    "teamId": 113,
-   "source": "CBS Sports (terms and contract type not reported)"
+   "source": "MLB.com free agent list, CBS Sports",
+   "terms": "1 yr"
   },
   {
    "id": 623474,
    "name": "Jimmy Herget",
    "teamId": 113,
-   "source": "CBS Sports (terms and contract type not reported)"
+   "source": "MLB.com free agent list, CBS Sports",
+   "terms": "1 yr"
   },
   {
    "id": 647336,
@@ -190,7 +192,63 @@
    "terms": "1 yr, $10M",
    "date": "2026-12-01",
    "source": "AP via Yahoo Sports"
+  },
+  {
+   "id": 664774,
+   "name": "LaMonte Wade Jr.",
+   "teamId": 109,
+   "terms": "minor-league deal",
+   "source": "MLB.com free agent list"
+  },
+  {
+   "id": 665750,
+   "name": "Leody Taveras",
+   "teamId": 121,
+   "terms": "minor-league deal",
+   "source": "MLB.com free agent list"
+  },
+  {
+   "id": 668716,
+   "name": "Noah Murdock",
+   "teamId": 134,
+   "terms": "minor-league deal",
+   "source": "MLB.com free agent list"
+  },
+  {
+   "id": 596112,
+   "name": "Robert Stephenson",
+   "teamId": 119,
+   "terms": "minor-league deal",
+   "source": "MLB.com free agent list"
+  },
+  {
+   "id": 641729,
+   "name": "Joe Jiménez",
+   "teamId": 140,
+   "terms": "minor-league deal",
+   "source": "MLB.com free agent list"
+  },
+  {
+   "id": 691008,
+   "name": "Max Rajcic",
+   "teamId": 138,
+   "terms": "minor-league deal",
+   "source": "MLB.com free agent list"
+  },
+  {
+   "id": 686796,
+   "name": "Blake Walston",
+   "teamId": 142,
+   "terms": "minor-league deal",
+   "source": "MLB.com free agent list"
+  },
+  {
+   "id": 664776,
+   "name": "Jake Cousins",
+   "teamId": 119,
+   "terms": "minor-league deal",
+   "source": "MLB.com free agent list"
   }
  ],
- "checked": "2026-12-01T19:30:00-08:00"
+ "checked": "2026-12-01T21:25:00-08:00"
 }
