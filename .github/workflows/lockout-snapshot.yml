@@ -1,7 +1,7 @@
 # Saves everything Innings shows about MLB players before MLB scrubs them
 # for the lockout (11:59 pm ET, Dec 1, 2026). See scripts/lockout-snapshot.mjs.
-# The script itself refuses to write once the lockout has begun, so the
-# scheduled runs after that do nothing.
+# The script itself refuses to write once the lockout has begun (the
+# scheduled runs were removed after the deadline, Dec 1, 2026).
 name: Lockout snapshot
 
 on:
@@ -16,13 +16,6 @@ on:
       - 'scripts/lockout-snapshot.mjs'
       - 'scripts/lockout-run.txt'
       - '.github/workflows/lockout-snapshot.yml'
-  schedule:
-    # Dec 1 — every hour from 12:20 pm to 3:20 pm Pacific
-    - cron: '20 20-23 1 12 *'
-    # Dec 1 — every hour from 4:20 pm to 8:20 pm Pacific (Dec 2 in UTC)
-    - cron: '20 0-4 2 12 *'
-    # last look before the 8:59 pm Pacific deadline
-    - cron: '40 4 2 12 *'
 
 permissions:
   contents: write
