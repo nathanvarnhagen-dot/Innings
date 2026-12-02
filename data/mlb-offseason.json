@@ -158,7 +158,31 @@
    "name": "Jimmy Herget",
    "teamId": 113,
    "source": "CBS Sports (terms and contract type not reported)"
+  },
+  {
+   "id": 647336,
+   "name": "Michael Soroka",
+   "teamId": 158,
+   "terms": "1 yr, $16.5M",
+   "date": "2026-12-01",
+   "source": "SB Nation, The Big Lead via Yahoo Sports"
+  },
+  {
+   "id": 664126,
+   "name": "Pete Fairbanks",
+   "teamId": 138,
+   "terms": "1 yr, $4M",
+   "date": "2026-12-01",
+   "source": "The Athletic via CBS Sports"
+  },
+  {
+   "id": 660162,
+   "name": "Yoán Moncada",
+   "teamId": 112,
+   "terms": "minor-league deal",
+   "date": "2026-12-01",
+   "source": "Francys Romero via Heavy"
   }
  ],
- "checked": "2026-12-01T15:30:00-08:00"
+ "checked": "2026-12-01T17:30:00-08:00"
 }
