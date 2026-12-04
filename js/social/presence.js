@@ -166,6 +166,18 @@
   // Next bigger build: add an entry at the TOP of WHATS_NEW.
   var WHATS_NEW = [
     {
+      id: 'v7.113.0', at: '2026-12-04T13:30:00-08:00',
+      title: 'Hold IF or OF',
+      sub: 'One position at a time, and a quicker rail.',
+      items: function () {
+        return [
+          { icon: 'bars', title: 'Hold for one position', body: 'On Games › MLB, hold IF or OF and a menu drops down: first, second, third, short, or left, center, right. Slide to one and let go. A quick tap still shows the whole group.' },
+          { icon: 'trophy', title: 'Signed players by position', body: 'The Stove’s Signings now has the same position bar as the Board and a team’s roster.' },
+          { icon: 'history', title: 'A quicker rail', body: 'Tap a sport on Games and its options are there in about half a second.' }
+        ];
+      }
+    },
+    {
       id: 'v7.109.0', at: '2026-12-01T13:30:00-08:00',
       title: 'Swipe through players',
       sub: 'Baseball’s players are a stack of cards now, like your games.',

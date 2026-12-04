@@ -433,6 +433,7 @@ function hsSearch(q) {
 }
 
 // ── The page ──────────────────────────────────────────────────────────────
+function _hsStoveKey() { var H = window._hs, sp = H.filter === 'sign' && H.spos && H.spos !== 'all' ? ':' + H.spos + (H.ssub ? ':' + H.ssub : '') : ''; return 'hss:' + H.filter + sp; }
 function hsFilter(f) { var H = window._hs; H.filter = f; H.more = false; _hsRender(); }
 function hsMore() { window._hs.more = true; _hsRender(); }
 // v7.102.0: the Games page shows this page itself while baseball is off —
@@ -504,21 +505,26 @@ function _hsRender() {
     out += '<div class="hs-hd"><h3 class="hs-h2">Hot Stove</h3><span class="hs-mut">' + (D ? (function () { var c = D.moves.filter(function (m) { return m.date === today; }).length; return c ? c + (c === 1 ? ' move today' : ' moves today') : ''; })() : '') + '</span></div>';
     var F = [['all', 'All'], ['mine', 'My teams'], ['sign', 'Signings'], ['trade', 'Trades'], ['fa', 'Free agents']];
     out += '<div class="hs-chips" role="group" aria-label="Show">' + F.map(function (f) { return '<button type="button" class="hs-chip' + (H.filter === f[0] ? ' on' : '') + '" aria-pressed="' + (H.filter === f[0]) + '" onclick="hsFilter(' + _hsA(f[0]) + ')">' + f[1] + '</button>'; }).join('') + '</div>';
+    // v7.113.0: signed free agents narrow by position too (hold IF / OF for one spot)
+    var sPos = H.filter === 'sign' ? (H.spos || 'all') : 'all';
+    if (H.filter === 'sign') out += _hsSegHtml('stove', sPos, H.ssub, false);
     out += baseHtml;
     if (!D) {
       out += _hsWaitHtml() + (H._ctx || '');
     } else {
-      var list = _hsFiltered(), hero = H.filter === 'fa' ? null : _hsHero(list);
+      var list = _hsFiltered();
+      if (sPos !== 'all') list = list.filter(function (m) { var sp = _hsP(m.player); return !!sp && _hsPosOk(sp, sPos, H.ssub); });
+      var hero = H.filter === 'fa' ? null : _hsHero(list);
       // v7.109.0: every player who moved, as a stack — the biggest move of the week on top
       var sItems = _hsStoveItems(list, hero);
-      if (sItems.length) out += pkHtml('hss:' + H.filter, sItems, { rows: false, label: 'Hot Stove moves', open: _hsPkOpen, onShow: _hsStoveShow, under: H._ctx || '' });
+      if (sItems.length) out += pkHtml(_hsStoveKey(), sItems, { rows: false, label: 'Hot Stove moves', open: _hsPkOpen, onShow: _hsStoveShow, under: H._ctx || '' });
       else out += H._ctx || '';
       if (HS_PICKS && (H.filter === 'all' || H.filter === 'fa')) out += _hsPickHtml();
       if (sItems.length) out += '<div class="hs-hd"><h3 class="hs-h2">Every move</h3><span class="hs-mut">' + list.length + '</span></div>';
       var rows = list;
       var show = H.more ? rows.slice(0, 120) : rows.slice(0, 12);
       if (H.filter === 'mine' && !((H.fav || {}).favorite || ((H.fav || {}).following || []).length)) out += '<div class="hs-list"><div class="hs-empty">Pick your teams with the gear up top and their moves show here.</div></div>';
-      else out += '<div class="hs-list">' + (show.length ? show.map(_hsRowHtml).join('') : '<div class="hs-empty">Nothing here yet.</div>') +
+      else out += '<div class="hs-list">' + (show.length ? show.map(_hsRowHtml).join('') : '<div class="hs-empty">' + (sPos !== 'all' ? 'Nobody at that spot has signed yet.' : 'Nothing here yet.') + '</div>') +
         (rows.length > show.length ? '<button type="button" class="hs-more" onclick="hsMore()">Show ' + (Math.min(rows.length, 120) - show.length) + ' more</button>' : '') + '</div>';
     }
   }
@@ -560,9 +566,10 @@ function _hsRole(p) {
   if (_hsKindOf(p) === 'pit') return p.pit && p.pit.g && p.pit.gs >= p.pit.g / 2 ? 'SP' : 'RP';
   return p.pos || '';
 }
-function _hsPosOk(p, f) {
+function _hsPosOk(p, f, sub) {
   if (!f || f === 'all') return true;
   var r = _hsRole(p);
+  if (sub && HS_SUB[f] && _hsKindOf(p) !== 'pit') return r === sub;
   if (f === 'sp' || f === 'rp') return r === f.toUpperCase();
   if (_hsKindOf(p) === 'pit') return false;
   if (f === 'c') return r === 'C';
@@ -615,14 +622,12 @@ function _hsBoardHtml(baseHtml) {
   // its free agents from last season; the title says which you're looking at. With no team picked the Board
   // is every unsigned free agent, and the tabs narrow them by position as before.
   var faTab = !!tid && H.pos === 'fa';
-  if (!tid && H.pos === 'fa') H.pos = 'all';
+  if (!tid && H.pos === 'fa') { H.pos = 'all'; H.sub = null; }
   var title = tid ? (faTab ? ab + ' free agents' : ab + ' roster') : 'Free agents';
   var out = '<div class="hb-hd"><h3 class="hs-h2">' + _hsE(title) + '</h3><span class="hb-acts">' +
     '<button type="button" class="hb-lens' + (tid ? ' on' : '') + '"' + (tid ? ' style="background:' + L.bg + ';color:' + L.fg + '"' : '') + ' aria-label="' + (tid ? _hsE('Showing ' + ab + ', change team') : 'Look at one team') + '" onclick="hsLens()">' + (tid ? _hsE(ab) : 'All teams') + '</button>' +
     '<button type="button" class="hb-ic" aria-label="Search any player" onclick="hsView(\'players\',true)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button></span></div>';
-  var P = [['all', 'All'], ['sp', 'SP'], ['rp', 'RP'], ['c', 'C'], ['if', 'IF'], ['of', 'OF']];
-  if (tid) P.push(['fa', 'FA']);
-  out += '<div class="hb-seg' + (tid ? ' seven' : '') + '" role="group" aria-label="' + (tid ? 'Roster by position, or free agents' : 'Position') + '">' + P.map(function (x) { var on = (H.pos || 'all') === x[0]; return '<button type="button" class="' + (on ? 'on' : '') + '" aria-pressed="' + on + '"' + (x[0] === 'fa' ? ' aria-label="Free agents"' : '') + ' onclick="hsPos(' + _hsA(x[0]) + ')">' + x[1] + '</button>'; }).join('') + '</div>';
+  out += _hsSegHtml('board', H.pos, H.sub, !!tid);
   out += baseHtml || '';
   if (!D) return out + _hsWaitHtml() + (H._ctx || '');
   var ranked = (D.fas || []).map(_hsP).filter(Boolean).map(function (p, i) { return { p: p, rank: i + 1 }; });
@@ -634,16 +639,134 @@ function _hsBoardHtml(baseHtml) {
     // the club's 40-man, narrowed by the tab
     out += _hsRosterHtml(tid, ab, tally, (H._ctx || '') + teamBox);
   } else {
-    var list = faTab ? mineFa : mineFa.filter(function (x) { return _hsPosOk(x.p, H.pos); });
+    var list = faTab ? mineFa : mineFa.filter(function (x) { return _hsPosOk(x.p, H.pos, H.sub); });
     var under = (faTab ? '<div class="hb-what">Played for ' + _hsE(ab) + ' in ' + _hsE(D.season || 'the season just ended') + ' · free agents, still unsigned</div>' : '') + (H._ctx || '') + teamBox;
     // v7.109.0: the free agents are a stack you swipe through (js/games/player-stack.js), every one of them listed under it
-    if (list.length) out += pkHtml('hsb:' + (tid || 0) + ':' + (H.pos || 'all'), list.map(function (x) { return _hsBoardItem(x.p, tid ? '' : x.rank); }), { rows: true, limit: 12, label: 'Unsigned free agents', open: _hsPkOpen, under: under });
+    if (list.length) out += pkHtml('hsb:' + (tid || 0) + ':' + (H.pos || 'all') + (H.sub ? ':' + H.sub : ''), list.map(function (x) { return _hsBoardItem(x.p, tid ? '' : x.rank); }), { rows: true, limit: 12, label: 'Unsigned free agents', open: _hsPkOpen, under: under });
     else out += '<div class="hs-list"><div class="hs-empty">' + (tid ? 'None of ' + _hsE(ab) + '’s free agents from last season is still unsigned.' : 'Nobody at that spot is still unsigned.') + '</div></div>' + under;
   }
   if (tid && tally.moves.length) out += '<div class="hs-hd"><h3 class="hs-h2">Their moves</h3><span class="hs-mut">' + tally.moves.length + '</span></div><div class="hs-list">' + tally.moves.slice(0, 20).map(_hsRowHtml).join('') + '</div>';
   return out;
 }
-function hsPos(f) { var H = window._hs; H.pos = f; H.boardMore = false; _hsRender(); }
+function hsPos(f) { var H = window._hs; H.pos = f; H.sub = null; H.boardMore = false; _hsRender(); }
+
+// ── v7.113.0: hold IF or OF for one position ──────────────────────────────
+// The position bar (the Board, a club's roster, and the Stove's Signings) is
+// one piece of HTML. A tap on IF / OF is every infielder / outfielder, as
+// before. Hold either and a menu drops under it: slide to a position and let
+// go, or lift and tap one. The pill then reads that position ("3B"); tapping
+// it again goes back to the whole group. where: 'board' (H.pos / H.sub) or
+// 'stove' (H.spos / H.ssub).
+var HS_SUB = {
+  'if': { name: 'infield', subs: [['1B', 'First base'], ['2B', 'Second base'], ['3B', 'Third base'], ['SS', 'Shortstop']] },
+  'of': { name: 'outfield', subs: [['LF', 'Left field'], ['CF', 'Center field'], ['RF', 'Right field']] }
+};
+function _hsSegHtml(where, pos, sub, team) {
+  var P = [['all', 'All'], ['sp', 'SP'], ['rp', 'RP'], ['c', 'C'], ['if', 'IF'], ['of', 'OF']];
+  if (team) P.push(['fa', 'FA']);
+  pos = pos || 'all';
+  return '<div class="hb-seg' + (team ? ' seven' : '') + '" role="group" aria-label="' + (team ? 'Roster by position, or free agents' : 'Position') + '">' + P.map(function (x) {
+    var on = pos === x[0], grp = HS_SUB[x[0]], one = grp && on && sub ? sub : '';
+    if (!grp) return '<button type="button" class="' + (on ? 'on' : '') + '" aria-pressed="' + on + '"' + (x[0] === 'fa' ? ' aria-label="Free agents"' : '') + ' onclick="hsPosSet(' + _hsA(where) + ',' + _hsA(x[0]) + ')">' + x[1] + '</button>';
+    // pointer taps and holds are handled below; the onclick is for the keyboard (Enter opens the menu)
+    return '<button type="button" class="hb-grp' + (on ? ' on' : '') + '" aria-pressed="' + on + '" aria-haspopup="menu" aria-label="' + _hsE((one ? one + ', ' : '') + (x[0] === 'if' ? 'Infield' : 'Outfield') + '. Hold for one position') + '" data-g="' + x[0] + '" data-w="' + where + '" onclick="hsPosKey(event,this)" oncontextmenu="return false">' +
+      '<span>' + _hsE(one || x[1]) + '</span><svg width="9" height="9" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3.5l3 3 3-3"/></svg></button>';
+  }).join('') + '</div>';
+}
+function hsPosSet(where, f, sub) {
+  var H = window._hs;
+  hsPosMenuClose();
+  if (where === 'stove') { H.spos = f; H.ssub = sub || null; H.more = false; }
+  else { H.pos = f; H.sub = sub || null; H.boardMore = false; }
+  _hsRender();
+}
+function hsPosKey(e, btn) { if (e && e.detail === 0) _hsPosMenu(btn.dataset.w, btn.dataset.g, btn, true); }
+function _hsPosMenu(where, g, btn, focus) {
+  var G = HS_SUB[g], H = window._hs;
+  if (!G || !btn) return;
+  var el = document.getElementById('hs-posm');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'hs-posm';
+    el.addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('[data-sub]') : null;
+      if (b) hsPosSet(el.dataset.w, el.dataset.g, b.dataset.sub === 'all' ? null : b.dataset.sub);
+      else if (e.target === el) hsPosMenuClose();
+    });
+    el.addEventListener('keydown', function (e) { if (e.key === 'Escape') hsPosMenuClose(); });
+    el.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    document.body.appendChild(el);
+  }
+  var curPos = where === 'stove' ? H.spos : H.pos, curSub = where === 'stove' ? H.ssub : H.sub;
+  var cur = curPos === g ? (curSub || 'all') : '';
+  var check = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  el.dataset.w = where; el.dataset.g = g;
+  el.innerHTML = '<div class="pm" role="menu" aria-label="' + (g === 'if' ? 'Infield' : 'Outfield') + ' positions">' + [['all', 'All ' + G.name]].concat(G.subs).map(function (x) {
+    var on = cur === x[0];
+    return '<button type="button" role="menuitemradio" aria-checked="' + on + '" class="' + (on ? 'cur' : '') + '" data-sub="' + x[0] + '"><span>' + x[1] + '</span>' + (on ? check : '') + '</button>';
+  }).join('') + '</div>';
+  var m = el.firstChild, r = btn.getBoundingClientRect(), W = 156, vw = document.documentElement.clientWidth;
+  var left = Math.max(10, Math.min(vw - W - 10, r.left + r.width / 2 - W / 2));
+  m.style.width = W + 'px';
+  m.style.left = left + 'px';
+  m.style.top = Math.round(r.bottom + 10) + 'px';
+  m.style.transformOrigin = Math.round(r.left + r.width / 2 - left) + 'px 0';
+  el.style.display = 'block';
+  void m.offsetWidth;
+  el.classList.add('on');
+  if (focus) { var f = m.querySelector('.cur') || m.querySelector('button'); if (f) { try { f.focus({ preventScroll: true }); } catch (e2) { f.focus(); } } }
+}
+function hsPosMenuClose() {
+  var el = document.getElementById('hs-posm');
+  if (!el || el.style.display === 'none') return;
+  el.classList.remove('on');
+  el.style.display = 'none';
+  el.innerHTML = '';
+  [].forEach.call(document.querySelectorAll('.hb-grp.held'), function (b) { b.classList.remove('held'); });
+}
+(function () {
+  var P = null; // the press in progress: { g, w, btn, x, y, held, t }
+  function subAt(x, y) {
+    var e = document.elementFromPoint(x, y), b = e && e.closest ? e.closest('#hs-posm [data-sub]') : null;
+    return b || null;
+  }
+  function hot(b) {
+    [].forEach.call(document.querySelectorAll('#hs-posm .hot'), function (n) { if (n !== b) n.classList.remove('hot'); });
+    if (b) b.classList.add('hot');
+  }
+  function drop() { if (P) clearTimeout(P.t); P = null; }
+  document.addEventListener('pointerdown', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('.hb-seg .hb-grp') : null;
+    drop();
+    if (!b || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    P = { g: b.dataset.g, w: b.dataset.w, btn: b, x: e.clientX, y: e.clientY, held: false };
+    P.t = setTimeout(function () {
+      if (!P) return;
+      P.held = true;
+      // a redraw may have swapped the pill out from under the finger
+      var live = P.btn.isConnected ? P.btn : document.querySelector('.hb-seg .hb-grp[data-g="' + P.g + '"][data-w="' + P.w + '"]');
+      if (!live) { drop(); return; }
+      live.classList.add('held');
+      _hsPosMenu(P.w, P.g, live, false);
+    }, 300);
+  }, true);
+  document.addEventListener('pointermove', function (e) {
+    if (!P) return;
+    if (!P.held) { if (Math.abs(e.clientX - P.x) > 12 || Math.abs(e.clientY - P.y) > 12) drop(); return; }
+    hot(subAt(e.clientX, e.clientY));
+  }, true);
+  document.addEventListener('pointerup', function (e) {
+    if (!P) return;
+    var p = P;
+    drop();
+    if (!p.held) { hsPosSet(p.w, p.g); return; } // a tap: the whole group, as before
+    var b = subAt(e.clientX, e.clientY);
+    hot(null);
+    if (b) hsPosSet(p.w, p.g, b.dataset.sub === 'all' ? null : b.dataset.sub);
+    // let go anywhere else and the menu stays up to be tapped
+  }, true);
+  document.addEventListener('pointercancel', function () { if (P && P.held) hot(null); drop(); }, true);
+})();
 function hsBoardMore() { window._hs.boardMore = true; _hsRender(); }
 function hsView(v, focus) {
   var H = window._hs;
@@ -697,7 +820,7 @@ function hsLensPick(id) {
   var H = window._hs;
   hsTeamsClose();
   H.team = id || null; H.boardMore = false; H.view = 'board';
-  if (H.pos === 'fa' || id) H.pos = 'all'; // v7.111.0: a team opens on its whole roster
+  if (H.pos === 'fa' || id) { H.pos = 'all'; H.sub = null; } // v7.111.0: a team opens on its whole roster
   _hsRender();
 }
 
@@ -754,7 +877,7 @@ function _hsRailBuild(E) {
   var R = window._hsRailS, m = E.menu;
   if (!m) { m = document.createElement('div'); m.id = 'hsm'; E.band.appendChild(m); E.band.classList.add('hsm'); E.menu = m; }
   var fx = HS_FX[R.sport] || 'roll', on = E.rail.querySelector('.gdk-lg.on .em'), lab = E.rail.querySelector('.gdk-lg.on .nm');
-  var T = { roll: 1100, pass: 1250, hoop: 1600, puck: 1400, kick: 1600 }[fx];
+  var T = { roll: 450, pass: 510, hoop: 660, puck: 570, kick: 660 }[fx]; // v7.113.0: about 2.4x faster (css/offseason.css --t matches)
   R.dur = T;
   m.style.setProperty('--d', Math.round(T * (fx === 'roll' ? 0.5 : fx === 'pass' ? 0.6 : 0.8)) + 'ms'); // the options wait for the ball to land
   R.opts = _hsRailOpts(R.sport, R.off);
@@ -799,7 +922,7 @@ function _hsRailTuck() {
   void back.offsetWidth;
   // the basketball's arc clears the top of the rail for a moment
   clearTimeout(R.f);
-  if (m.getAttribute('data-fx') === 'hoop') { E.band.classList.add('fxfly'); R.f = setTimeout(function () { E.band.classList.remove('fxfly'); }, (R.dur || 1600) + 60); }
+  if (m.getAttribute('data-fx') === 'hoop') { E.band.classList.add('fxfly'); R.f = setTimeout(function () { E.band.classList.remove('fxfly'); }, (R.dur || 660) + 60); }
   E.band.classList.add('tuck');
   R.tucked = true;
 }
@@ -816,7 +939,7 @@ function hsRailBack() {
   E.band.classList.remove('tuck');
   clearTimeout(R.u);
   // the ball is home: the rail's own button takes over in the same frame
-  R.u = setTimeout(function () { E.band.classList.remove('untucking'); }, 710);
+  R.u = setTimeout(function () { E.band.classList.remove('untucking'); }, 330);
 }
 // sport: the league showing on the Games page (null when the page isn't a league's); off: baseball's offseason page is up
 function hsRail(sport, off) {
@@ -841,13 +964,13 @@ function hsRail(sport, off) {
   R.tucked = false;
   E.band.classList.remove('tuck', 'untucking');
   _hsRailBuild(E);
-  R.t = setTimeout(_hsRailTuck, R.fast ? 700 : 1800);
+  R.t = setTimeout(_hsRailTuck, R.fast ? 60 : 1800); // v7.113.0: a league you tapped tucks right away
   R.fast = false;
 }
 // a league tapped in the rail: the one you're on tucks straight away, a new one after a beat
 function hsRailPick(key) {
   var R = window._hsRailS;
-  if (key === R.sport && R.key && !R.tucked) { clearTimeout(R.t); R.t = setTimeout(_hsRailTuck, 160); return; }
+  if (key === R.sport && R.key && !R.tucked) { clearTimeout(R.t); R.t = setTimeout(_hsRailTuck, 60); return; }
   R.fast = true;
 }
 
@@ -993,7 +1116,7 @@ function _hsStoveShow(it) {
       if (!rp) return;
       if (!/^Called it/.test(it.foot || '')) it.foot = 'Takes over from ' + rp.name;
       it.btns = '<button type="button" class="vs" aria-label="' + _hsE('Compare ' + p.name + ' with ' + rp.name) + '" onclick="hsCmpPair(' + p.id + ',' + _hsA(p.name) + ',' + rp.id + ',' + _hsA(rp.name) + ',' + _hsA(_hsKindOf(p)) + ')">vs ' + _hsE(_hsLast(rp.name)) + '</button>';
-      var key = 'hss:' + H.filter, S = window._pk && window._pk.s[key];
+      var key = _hsStoveKey(), S = window._pk && window._pk.s[key];
       if (!S || !S.stage || !S.stage.isConnected) return;
       if (S.drag || S.busy || S.p) S.dirty = true; else _pkPaint(key);
     }).catch(function () { H.rep[k] = { player: null }; });
@@ -1022,8 +1145,9 @@ function _hsRosterLoad(tid) {
     })(need.slice(i, i + 12));
   }).catch(function () { delete H.roster[tid]; });
 }
-function _hsRosPosOk(p, f) {
+function _hsRosPosOk(p, f, sub) {
   if (!f || f === 'all') return true;
+  if (sub && HS_SUB[f]) return p.pos === sub;
   var c = window._pk && window._pk.cards[p.id];
   if (f === 'sp' || f === 'rp') {
     if (p.pos !== 'P' && p.pos !== 'TWP') return false;
@@ -1041,7 +1165,7 @@ function _hsRosterHtml(tid, ab, tally, under) {
   if (!R) { _hsRosterLoad(tid); return '<div class="hs-skel" aria-label="Loading"></div>' + (under || ''); }
   if (!R.players) return '<div class="hs-skel" aria-label="Loading"></div>' + (under || '');
   var inn = (tally && tally.innIds) || {};
-  var items = R.players.filter(function (p) { return _hsRosPosOk(p, H.pos); }).map(function (p) {
+  var items = R.players.filter(function (p) { return _hsRosPosOk(p, H.pos, H.sub); }).map(function (p) {
     var isNew = !!inn[p.id], fake = { id: p.id, name: p.name, pos: p.pos, pit: p.pos === 'P' ? {} : null };
     return { id: p.id, name: p.name, pos: p.pos, chip: p.jersey ? '#' + p.jersey : L.ab, chipBg: L.bg, chipFg: L.fg, tint: L.tint,
       tag: isNew ? 'NEW' : '40-MAN', tagKind: isNew ? 'green' : '', big: p.jersey || '', note: isNew ? 'Joined this offseason' : 'On the ' + ab + ' roster', foot: '',
@@ -1052,9 +1176,9 @@ function _hsRosterHtml(tid, ab, tally, under) {
   if (D && off && off.agreed) off.agreed.forEach(function (a) {
     if (+a.teamId !== +tid || !_hsAgreed(a.id)) return;
     var fp = _hsP(a.id);
-    if (fp && _hsPosOk(fp, H.pos)) items.push(_hsBoardItem(fp, ''));
+    if (fp && _hsPosOk(fp, H.pos, H.sub)) items.push(_hsBoardItem(fp, ''));
   });
   if (!items.length) return '<div class="hs-list"><div class="hs-empty">Nobody on the ' + _hsE(ab) + ' roster at that spot.</div></div>' + (under || '');
-  return pkHtml('hsr:' + tid + ':' + (H.pos || 'all'), items, { rows: true, limit: 12, label: ab + ' roster', open: _hsPkOpen, under: under || '' });
+  return pkHtml('hsr:' + tid + ':' + (H.pos || 'all') + (H.sub ? ':' + H.sub : ''), items, { rows: true, limit: 12, label: ab + ' roster', open: _hsPkOpen, under: under || '' });
 }
 
