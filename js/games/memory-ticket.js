@@ -454,6 +454,12 @@ function pctxOpenSheet() {
       else { window._gxDriveOpen = window._gxDriveOpen || {}; window._gxDriveOpen[key] = true; }
     }
   }
+  // v7.114.0: the Every play card starts closed; open it for a play inside it
+  var allWrap = row.closest('#gx-alldrives');
+  if (allWrap && allWrap.style.display === 'none') {
+    var allBtn = document.querySelector('[aria-controls="gx-alldrives"]');
+    if (allBtn && typeof gxAllDrivesToggle === 'function') gxAllDrivesToggle(allBtn);
+  }
   setTimeout(function () { _pctxFlash(where === 'plays' ? 'game-plays-panel' : 'game-sheet-panel', c); }, 80);
 }
 // Scrolls to the play and lights it up. The list can redraw underneath

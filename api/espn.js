@@ -652,7 +652,11 @@ function _fbAllDrives(data, homeId) {
   try {
     if (data.drives) {
       if (Array.isArray(data.drives.previous)) list = data.drives.previous.slice();
-      if (data.drives.current) list.push(data.drives.current);
+      // v7.114.0: the drive in progress is often the last of `previous` too,
+      // which listed it twice under Every play
+      var cur = data.drives.current;
+      var lastPrev = list[list.length - 1];
+      if (cur && !(lastPrev && cur.id != null && lastPrev.id != null && String(cur.id) === String(lastPrev.id))) list.push(cur);
     }
   } catch (e) { return []; }
   var out = [];

@@ -800,14 +800,16 @@ function _gxPlayRowHtml(m, p, first, indent) {
     '</div>';
 }
 
-// Every drive of the game, oldest first, each one collapsible. The drive
-// in progress starts open; whatever the reader opens after that survives
-// the live refresh. Only present when the gamecast was asked for the full
+// Every drive of the game, oldest first, each one collapsible. v7.114.0:
+// the whole card starts closed (one row at the bottom of the Cheat Sheet)
+// and so does every drive in it, since the drive in progress already has
+// its own card above; whatever the reader opens survives the live refresh. Only present when the gamecast was asked for the full
 // play list (&plays=all), so an old cached payload simply omits it.
 function _gxAllDrivesHtml(m) {
   var drives = m.allDrives || [];
   if (!drives.length) return '';
   var open = window._gxDriveOpen = window._gxDriveOpen || {};
+  var allOpen = !!open._all;
   var playIds = [];
   var rows = '';
   // Live games list the current drive first, same as baseball's current
@@ -817,7 +819,7 @@ function _gxAllDrivesHtml(m) {
   order.forEach(function (o) {
     var d = o.d, i = o.i;
     var key = 'd' + i;
-    var isOpen = open[key] != null ? !!open[key] : (i === drives.length - 1);
+    var isOpen = !!open[key];
     var side = d.side === 'h' ? m.home : (d.side === 'a' ? m.away : null);
     var accent = side ? side.colors.accent : '#A89FE8';
     rows += '<div style="border-top:.5px solid rgba(255,255,255,.07)">' +
@@ -831,13 +833,72 @@ function _gxAllDrivesHtml(m) {
       '</button>' +
       '<div id="gx-drive-' + key + '" style="display:' + (isOpen ? 'flex' : 'none') + ';flex-direction:column;padding-bottom:6px">';
     d.plays.forEach(function (pl, j) {
-      if (isOpen && pl.id != null && m.gameId != null) playIds.push(m.gameId + '_' + pl.id);
+      if (allOpen && isOpen && pl.id != null && m.gameId != null) playIds.push(m.gameId + '_' + pl.id);
       rows += _gxPlayRowHtml(m, pl, j === 0, 21);
     });
     rows += '</div></div>';
   });
   if (playIds.length) setTimeout(function () { _loadPlayReactions(playIds); }, 0);
-  return _gxCard('Every play', drives.length + ' drives', rows, .55);
+  return '<div class="gh-card gh-up" style="' + _ghDelay(.55) + '">' +
+    '<button onclick="gxAllDrivesToggle(this)" aria-expanded="' + (allOpen ? 'true' : 'false') + '" aria-controls="gx-alldrives" ' +
+      'style="width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:44px;margin:-12px 0;padding:0;background:none;border:0;color:#fff;font-family:inherit;text-align:left;cursor:pointer">' +
+      '<span class="gh-eyebrow">Every play</span>' +
+      '<span style="display:flex;align-items:center;gap:8px"><span class="gh-sub">' + drives.length + ' drives</span>' +
+      '<svg data-chev width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#B9B3E6" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0;transition:transform .18s ease' + (allOpen ? ';transform:rotate(180deg)' : '') + '"><polyline points="6 9 12 15 18 9"/></svg></span>' +
+    '</button>' +
+    '<div id="gx-alldrives" style="display:' + (allOpen ? 'block' : 'none') + ';margin-top:14px">' + rows + '</div></div>';
+}
+
+// v7.114.0: the Every play card itself opens and closes, in the DOM like a
+// drive does, so a live tick leaves it the way the reader left it.
+function gxAllDrivesToggle(btn) {
+  var body = document.getElementById('gx-alldrives');
+  if (!body || !btn) return;
+  var wasOpen = body.style.display !== 'none';
+  body.style.display = wasOpen ? 'none' : 'block';
+  btn.setAttribute('aria-expanded', wasOpen ? 'false' : 'true');
+  var chev = btn.querySelector('[data-chev]');
+  if (chev) chev.style.transform = wasOpen ? '' : 'rotate(180deg)';
+  (window._gxDriveOpen = window._gxDriveOpen || {})._all = !wasOpen;
+  if (!wasOpen) {
+    var ids = [];
+    body.querySelectorAll('[id^="gx-drive-"]').forEach(function (dr) {
+      if (dr.style.display === 'none') return;
+      dr.querySelectorAll('[id^="play-react-"]').forEach(function (el) {
+        if (!el.innerHTML) ids.push(el.id.slice('play-react-'.length));
+      });
+    });
+    if (ids.length) _loadPlayReactions(ids);
+  }
+}
+
+// v7.114.0: the score by quarter on a live football Cheat Sheet (the final
+// page already had it). Quarters not played yet read as a dash; the one
+// being played is the bright column.
+function _gxLiveQuartersHtml(m) {
+  var a = m.away, b = m.home;
+  if (!a || !b) return '';
+  var al = a.linescores || [], bl = b.linescores || [];
+  var per = Number(m.period) || Math.max(al.length, bl.length);
+  if (!per && !al.length && !bl.length) return '';
+  var n = Math.max(4, al.length, bl.length, per);
+  var cols = 'grid-template-columns:minmax(88px,1.7fr) repeat(' + n + ',minmax(0,1fr)) 40px';
+  var lab = function (i) { return i <= 4 ? String(i) : (i === 5 ? 'OT' : (i - 4) + 'OT'); };
+  var head = '<span class="gh-eyebrow" style="text-align:left">By quarter</span>';
+  for (var i = 1; i <= n; i++) head += '<span style="' + (i === per ? 'color:#fff;font-weight:800' : '') + '">' + lab(i) + '</span>';
+  head += '<span style="border-left:1px solid rgba(168,159,232,.22);color:#D9D4FA">T</span>';
+  var row = function (t, ls) {
+    var r = '<span style="text-align:left;font-weight:800;color:' + t.colors.accent + '">' + _escapeHtml(t.abbr || '') + '</span>';
+    for (var i = 1; i <= n; i++) {
+      var v = ls[i - 1];
+      if (i > per) r += '<span style="color:#9C95D0">–</span>';
+      else r += '<span style="' + (i === per ? 'color:#fff;font-weight:800' : (v > 0 ? 'color:#fff' : 'color:#9C95D0')) + '">' + (v != null ? v : 0) + '</span>';
+    }
+    r += '<span style="border-left:1px solid rgba(168,159,232,.22);font-weight:800;color:#fff">' + (t.score != null ? t.score : '') + '</span>';
+    return '<div class="gh-ls gh-num" style="' + cols + ';height:26px;font-size:15px">' + r + '</div>';
+  };
+  return '<div class="gh-card gh-up" style="' + _ghDelay(.35) + 'padding:12px 16px;display:flex;flex-direction:column;gap:2px">' +
+    '<div class="gh-ls gh-num" style="' + cols + ';height:20px;font-size:11.5px;color:#9C95D0">' + head + '</div>' + row(a, al) + row(b, bl) + '</div>';
 }
 
 // Opened in the DOM rather than through a re-render, so a live tick can't
@@ -864,6 +925,7 @@ function _gxDetailHtml(m) {
   var out = '';
   if (m.phase === 'live') {
     if (m.sport === 'football') {
+      try { out += _gxLiveQuartersHtml(m); } catch (e) { console.error('[live quarters]', e); }
       if (typeof _fbbDriveCardHtml === 'function' && m.drive && m.drive.plays && m.drive.plays.length) {
         out += _fbbDriveCardHtml(m); // v7.2.0
       } else if (m.drive && m.drive.plays && m.drive.plays.length) {
