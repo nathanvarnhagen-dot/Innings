@@ -886,8 +886,9 @@ function _hsRailBuild(E) {
   m.style.setProperty('--d', Math.round(T * (sc ? 0.82 : fx === 'roll' ? 0.5 : fx === 'pass' ? 0.6 : 0.8)) + 'ms'); // the options wait for the ball to land
   R.opts = _hsRailOpts(R.sport, R.off);
   m.setAttribute('data-fx', fx);
-  m.innerHTML = (sc ? window.hsScene.html(fx) : fx === 'hoop' ? '<i class="hsm-fx" aria-hidden="true">' + HS_HOOP + '</i>' : fx === 'puck' ? '<i class="hsm-fx" aria-hidden="true">' + _hsGoalSvg('#E5484D', '2.5') + '</i>' : fx === 'kick' ? '<i class="hsm-fx" aria-hidden="true">' + _hsGoalSvg('#F3F1FF', '2.2') + '</i>' : '') +
-    '<button type="button" class="hsm-back" aria-label="Back to all sports" onclick="hsRailBack()"><span class="em" aria-hidden="true">' + (sc ? window.hsScene.ball(fx) : '') + '<b>' + (on ? on.innerHTML : '') + '</b></span><span class="nm"><span class="a">' + _hsE(lab ? lab.textContent : '') + '</span><span class="z">Sports</span></span></button><i class="hsm-div" aria-hidden="true"></i>' +
+  var bk = !!(window.hsScene && window.hsScene.hasBack && window.hsScene.hasBack(fx)); // v7.116.1: its own way back (basketball too)
+  m.innerHTML = (sc || bk ? window.hsScene.html(fx) : '') + (sc ? '' : fx === 'hoop' ? '<i class="hsm-fx" aria-hidden="true">' + HS_HOOP + '</i>' : fx === 'puck' ? '<i class="hsm-fx" aria-hidden="true">' + _hsGoalSvg('#E5484D', '2.5') + '</i>' : fx === 'kick' ? '<i class="hsm-fx" aria-hidden="true">' + _hsGoalSvg('#F3F1FF', '2.2') + '</i>' : '') +
+    '<button type="button" class="hsm-back" aria-label="Back to all sports" onclick="hsRailBack()"><span class="em" aria-hidden="true">' + (sc || bk ? window.hsScene.ball(fx) : '') + '<b>' + (on ? on.innerHTML : '') + '</b></span><span class="nm"><span class="a">' + _hsE(lab ? lab.textContent : '') + '</span><span class="z">Sports</span></span></button><i class="hsm-div" aria-hidden="true"></i>' +
     R.opts.map(function (o, i) {
       return '<button type="button" class="hsm-o" data-v="' + o[0] + '" style="--i:' + i + '" onclick="hsRailGo(' + i + ')"><span class="em"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + o[2] + '"/></svg></span><span class="nm">' + o[1] + '</span></button>';
     }).join('');
@@ -942,8 +943,8 @@ function hsRailBack() {
   E.band.classList.remove('fxfly');
   var dx = _hsRailDx(E), menu = E.menu, own = 0;
   back.style.setProperty('--dx', dx + 'px');
-  // v7.116.0: hockey passes it back, soccer kicks it back, baseball throws it back in; everything else rolls (or is thrown) home
-  try { if (R.scene && window.hsScene) { own = window.hsScene.back(menu, R.fx, dx); if (!own) window.hsScene.rest(menu); } } catch (e) { own = 0; console.error('[rail scene]', e); }
+  // v7.116.0: each sport's own way back (js/games/rail-scenes.js); with no room for it, it rolls (or is thrown) home
+  try { if (window.hsScene) { own = window.hsScene.back(menu, R.fx, dx); if (!own) window.hsScene.rest(menu); } } catch (e) { own = 0; console.error('[rail scene]', e); }
   // …and the other leagues wait until the ball is on its way before they come back
   clearTimeout(R.b); E.band.classList.remove('hsback');
   if (own) { E.band.classList.add('fxfly', 'hsback'); R.b = setTimeout(function () { E.band.classList.remove('hsback'); }, Math.round(own * 0.5)); }

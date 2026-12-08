@@ -9,9 +9,12 @@
 //   hockey    a full slap shot: wind-up, ice spray, the puck streaks into the
 //             net and the goal light comes on
 //   soccer    struck with lift, it dips under the bar and drops down the net
-// and three have their own way back when you tap Sports: the puck is passed
-// back, the soccer ball is kicked back, the baseball is thrown back in to a
-// waiting glove. Basketball keeps its CSS hoop (css/offseason.css).
+// and every sport has its own way back when you tap Sports: the puck is
+// passed back, the soccer ball is kicked back, the baseball is thrown back in
+// to a waiting glove, the football is flipped to the official, the basketball
+// comes back on a bounce pass (v7.116.1). Basketball's way in is still its
+// CSS hoop (css/offseason.css). Only about 10px above the bar is visible on
+// the page, so every prop and every arc stays inside that.
 //
 // Each scene is one function of time (0..1) that says where the ball is and
 // how every prop looks, painted once per frame, so arcs are real arcs and
@@ -49,7 +52,7 @@
   // ── the scenes ──
   var FX = {
     pass: function (u, D) {
-      var S = Math.max(D, MIN), F = shell(u, .08, .86, .74), k = eio(sg(u, 0, S - D > 60 ? .17 : .08)), H = 34;
+      var S = Math.max(D, MIN), F = shell(u, .08, .86, .74), k = eio(sg(u, 0, S - D > 60 ? .17 : .08)), H = 29;
       var drop = sg(u, .06, .24), qx = 12 * eoq(drop), qleg = 12 + 22 * Math.sin(drop * 3 * PI) * (1 - drop), sig = eio(sg(u, .74, .82));
       var arm = u < .28 ? lerp(12, 42, k) : u < .36 ? lerp(42, -35, Math.pow(sg(u, .28, .36), 2)) : u < .74 ? lerp(-35, -125, eo(sg(u, .36, .46))) : lerp(-125, -6, sig);
       function hx(a, q) { return S + q + 4 + 10 * Math.sin(a / R2D); } function hy(a) { return 1.5 - 10 * Math.cos(a / R2D); }
@@ -64,22 +67,22 @@
         ez: { opacity: ezo, background: 'rgba(242,200,105,' + n3(.14 + .5 * bump(u, .68, .74, .96)) + ')' }, ezs: { opacity: ezo }, ezp: { opacity: ezo },
         qb: { left: px(42 + S - 15 + qx), opacity: n3(fade(u, 0, .06, .88, .98)) }, qbArm: { transform: rot(arm) }, qbLegA: { transform: rot(qleg) }, qbLegB: { transform: rot(-qleg) }, qbUp: { opacity: n3(sig) }, qbDown: { opacity: n3(1 - sig) },
         wr: { left: px(27 + wx), opacity: n3(fade(u, .02, .08, .88, .98)), transform: 'translateY(' + px(-3.5 * hop) + ')' }, wrLegA: { transform: rot(wleg) }, wrLegB: { transform: rot(-wleg) }, wrRun: { transform: rot(run < 1 ? -wleg * .7 : 0), opacity: n3(1 - up) }, wrCatch: { transform: rot(62 * eio(sg(u, .7, .8))), opacity: n3(up) },
-        tw: twinkle(u, .7, [[14, -12], [58, -16], [34, -22], [70, -4], [4, 2], [46, -8]])
+        tw: twinkle(u, .7, [[14, -4], [60, -6], [36, -8], [72, 4], [4, 8], [50, 2]])
       };
       return F;
     },
     roll: function (u, D) {
       var S = Math.max(D, MIN), F = shell(u, .1, .8, .66), UC = .278, f = hang(sg(u, UC, .64)), pre = eio(sg(u, 0, S - D > 60 ? .22 : .1));
-      function path(g) { var e = 1 - Math.pow(1 - g, 1.5); return [lerp(S, 0, e), lerp(2, -56, g) - 4 * 12 * g * (1 - g)]; }
+      function path(g) { var e = 1 - Math.pow(1 - g, 1.5); return [lerp(S, 0, e), lerp(2, -30, g) - 4 * 10 * g * (1 - g)]; }
       var at = u < UC ? [lerp(D, S, pre), 2 * pre] : path(f);
-      F.x = at[0]; F.y = u < .64 ? at[1] : u < .7 ? -56 + 3 * sg(u, .64, .7) : lerp(-53, 0, eio(sg(u, .7, .88))); F.rot = u < .8 ? 720 * f : 0;
+      F.x = at[0]; F.y = u < .64 ? at[1] : u < .7 ? -30 + 3 * sg(u, .64, .7) : lerp(-27, 0, eio(sg(u, .7, .88))); F.rot = u < .8 ? 720 * f : 0;
       if (u >= .7) { var r = sg(u, .72, .92); F.co = eo(r); F.cs = lerp(.55, 1, backOut(r)); F.gs = lerp(.66, 1, eio(r)); }
       F.gs *= 1 - .2 * bump(u, UC - .01, UC + .01, UC + .06);
       var sw = u < .08 ? 35 : u < .2 ? lerp(35, 55, eio(sg(u, .08, .2))) : lerp(55, -125, Math.pow(sg(u, .2, .3), 2)), ghosts = [], bulbs = [], sparks = [];
       for (var i = 1; i <= 5; i++) { var g = f - i * .045, q = path(Math.max(0, g)); ghosts.push({ left: px(42 + q[0] - 6), top: px(37 + q[1] - 6), transform: 'scale(' + n3(.62 - i * .07) + ')', opacity: n3(u > UC && g > 0 && f < 1 ? .5 - i * .08 : 0) }); }
       var flare = bump(u, .63, .67, .92), t = sg(u, .64, .94), bank = n3(fade(u, .03, .12, .86, .98));
       for (var b = 0; b < 8; b++) bulbs.push({ opacity: bank, background: flare > .08 ? '#FFFFFF' : '#FFF1C2', boxShadow: '0 0 ' + px(3 + 13 * flare) + ' ' + px(1 + 4 * flare) + ' rgba(255,236,170,' + n3(.35 + .6 * flare) + ')' });
-      [[-26, -8], [-15, -20], [-5, -26], [7, -24], [18, -16], [28, -4], [-9, -6], [12, -8]].forEach(function (v) { sparks.push({ left: px(42 + v[0] * t * 1.1), top: px(-19 + v[1] * t + 70 * t * t), opacity: n3(u > .64 ? 1 - sg(t, .45, 1) : 0) }); });
+      [[-26, -8], [-15, -20], [-5, -26], [7, -24], [18, -16], [28, -4], [-9, -6], [12, -8]].forEach(function (v) { sparks.push({ left: px(42 + v[0] * t * 1.1), top: px(7 + v[1] * .5 * t + 62 * t * t), opacity: n3(u > .64 ? 1 - sg(t, .45, 1) : 0) }); });
       F.p = { ghost: ghosts, bulb: bulbs, spark: sparks, pole: { opacity: bank }, bank: { opacity: bank },
         bat: { left: px(42 + S + 19), transform: rot(sw), opacity: n3(fade(u, .02, .1, .36, .48)) },
         hit: { left: px(42 + S - 22), transform: 'scale(' + n3(lerp(.4, 1.1, eo(sg(u, UC, UC + .12)))) + ')', opacity: n3(bump(u, UC, UC + .03, UC + .14)) } };
@@ -126,6 +129,25 @@
       F.p = { kicker: { opacity: n3(fade(b, .02, .12, .42, .56)) }, kLeg: { transform: rot(b < .16 ? lerp(8, 42, eio(sg(b, .05, .16))) : lerp(42, -62, Math.pow(sg(b, .16, .3), 1.6))) } };
       return F;
     },
+    pass: function (b, D) { // he flips it to the official: the play is over
+      var l = eio(sg(b, 0, .14)), f = sg(b, .24, .72), r = sg(b, .84, 1), tx = D - 7, F = { ly: 0, lo: 1, sy: 1 }, sw = b < .14 ? lerp(0, 28, l) : lerp(28, -70, eo(sg(b, .16, .3)));
+      if (b < .24) { F.x = lerp(0, 9, l); F.y = lerp(0, 9, l) - 5 * sg(b, .16, .24); F.rot = lerp(-30, 0, l); }
+      else if (b < .84) { F.x = lerp(9, tx, f); F.y = lerp(4, 2, f) - 4 * 17 * f * (1 - f); F.rot = 360 * f; }
+      else { F.x = lerp(tx, D, eio(r)); F.y = lerp(2, 0, eio(r)); F.rot = 0; }
+      F.co = b < .84 ? 1 - sg(b, 0, .12) : eo(r); F.cs = b < .84 ? 1 : lerp(.55, 1, backOut(r)); F.gs = b < .84 ? lerp(1, .7, l) : lerp(.7, 1, eio(r));
+      F.p = { tosser: { opacity: n3(fade(b, 0, .1, .44, .58)) }, tossArm: { transform: rot(sw) }, ref: { left: px(42 + D - 11), opacity: n3(fade(b, .14, .28, .86, .97)) }, refArm: { transform: rot(-14 * bump(b, .7, .75, .86)) } };
+      return F;
+    },
+    hoop: function (b, D) { // a bounce pass back out
+      var l = eio(sg(b, 0, .14)), f = sg(b, .24, .72), r = sg(b, .84, 1), tx = D - 6, F = { ly: 0, lo: 1, sy: 1 }, push = b < .16 ? -5 * l : lerp(-5, 4, eo(sg(b, .16, .26)));
+      if (b < .24) { F.x = lerp(0, 10 + push, l); F.y = lerp(0, 3, l); }
+      else if (b < .84) { F.x = lerp(14, tx, f); F.y = f < .5 ? lerp(3, 19, Math.pow(2 * f, 1.6)) : lerp(19, 2, 1 - Math.pow(2 - 2 * f, 1.6)); }
+      else { F.x = lerp(tx, D, eio(r)); F.y = lerp(2, 0, eio(r)); }
+      F.rot = b < .84 ? 300 * f : 0;
+      F.co = b < .84 ? 1 - sg(b, 0, .12) : eo(r); F.cs = b < .84 ? 1 : lerp(.55, 1, backOut(r)); F.gs = b < .84 ? lerp(1, .64, l) : lerp(.64, 1, eio(r));
+      F.p = { passer: { opacity: n3(fade(b, 0, .1, .44, .58)) }, passArm: { transform: 'translateX(' + px(-push) + ')' }, taker: { left: px(42 + D - 11), opacity: n3(fade(b, .14, .28, .86, .97)) }, takeArm: { transform: rot(-10 * bump(b, .7, .75, .86)) } };
+      return F;
+    },
     roll: function (b, D) { // a fielder throws it back in to a waiting glove
       var l = eio(sg(b, 0, .12)), arm = b < .16 ? lerp(12, 42, l) : b < .26 ? lerp(42, -35, Math.pow(sg(b, .16, .26), 2)) : lerp(-35, -125, eo(sg(b, .26, .38)));
       function hx(a) { return -4 - 10 * Math.sin(a / R2D); } function hy(a) { return 1.5 - 10 * Math.cos(a / R2D); }
@@ -139,7 +161,7 @@
       return F;
     }
   };
-  var DUR = { pass: 1200, roll: 1080, puck: 950, kick: 1030 }, BACK_DUR = { puck: 640, kick: 640, roll: 760 };
+  var DUR = { pass: 1200, roll: 1080, puck: 950, kick: 1030 }, BACK_DUR = { puck: 640, kick: 640, roll: 760, pass: 720, hoop: 700 };
 
   // ── what's drawn ──
   var CIRC = 'M13 3.5a9.5 9.5 0 1 0 0 19a9.5 9.5 0 0 0 0-19Z';
@@ -148,6 +170,7 @@
     pass: ballSvg('<path d="M2 13C6.5 5.5 19.5 5.5 24 13C19.5 20.5 6.5 20.5 2 13Z" fill="#9A552F" stroke="#5B2E18"/><path d="M7 8.7V17.3M19 8.7V17.3" fill="none" stroke="' + C + '" stroke-width="1.3" stroke-linecap="round"/><path data-k="lace" d="M10 13h6M11.5 11.6v2.8M13 11.6v2.8M14.5 11.6v2.8" fill="none" stroke="' + C + '" stroke-width="1.2" stroke-linecap="round"/>'),
     roll: ballSvg('<path d="' + CIRC + '" fill="#F6F2E8" stroke="#CFC7B4"/><path d="M7.6 5.4c2.8 3.9 2.8 11.3 0 15.2M18.4 5.4c-2.8 3.9-2.8 11.3 0 15.2" fill="none" stroke="#D2342B" stroke-width="1.3" stroke-linecap="round"/>'),
     puck: ballSvg('<path d="M3 10.5a10 4.5 0 0 1 20 0v5a10 4.5 0 0 1-20 0z" fill="#0B0718" stroke="#A89FE8"/><path d="M3 10.5a10 4.5 0 0 0 20 0" fill="none" stroke="#A89FE8" stroke-width="1.3" stroke-linecap="round"/>'),
+    hoop: ballSvg('<path d="' + CIRC + '" fill="#E9772B" stroke="#B4541A"/><path d="M3.5 13h19M13 3.5v19M6.3 6.3c3.2 3.4 3.2 10 0 13.4M19.7 6.3c-3.2 3.4-3.2 10 0 13.4" fill="none" stroke="#2A1608" stroke-width="1.3" stroke-linecap="round"/>'),
     kick: ballSvg('<path d="' + CIRC + '" fill="#FAFAFA" stroke="#C9C9D6"/><path d="M13 9.2l3.6 2.6-1.4 4.2h-4.4l-1.4-4.2Z" fill="#1A1640"/><path d="M13 9.2V4M16.6 11.8l4.8-1.6M15.2 16l3 4M10.8 16l-3 4M9.4 11.8l-4.8-1.6" fill="none" stroke="#1A1640" stroke-width="1.3" stroke-linecap="round"/>')
   };
   function fig(key, style, parts) { return '<svg data-k="' + key + '" width="30" height="40" viewBox="0 0 30 40" fill="none" style="left:27px;top:24px;z-index:1;' + style + '">' + parts + '</svg>'; }
@@ -159,19 +182,24 @@
   function arm(d, more) { return '<path d="' + d + '" stroke="' + C + '" stroke-width="3" stroke-linecap="round"' + (more || '') + '/>'; }
   function many(n, html) { var s = ''; for (var i = 0; i < n; i++) s += html; return s; }
   function goal(key, top, col) { return '<svg data-k="' + key + '" width="32" height="30" viewBox="0 0 32 30" fill="none" style="left:26px;top:' + top + 'px;transform-origin:100% 50%"><path d="M27 4V27H5c0-9 6-21 22-23z" fill="rgba(255,255,255,.10)"/><path d="M10 27C11 19 16 10 22 6M16 27c1-7 4-14 8-19M21 27V9M8 21h19M12 14h15" stroke="' + C + '" stroke-opacity=".7"/><path d="M27 4V27H5c0-9 6-21 22-23z" stroke="' + col + '" stroke-width="2.4" stroke-linejoin="round"/></svg>'; }
-  var bulbsHtml = (function () { var s = ''; for (var r = 0; r < 2; r++) for (var c = 0; c < 4; c++) s += '<i data-k="bulb" style="left:' + (20 + c * 12) + 'px;top:' + (-30 + r * 12) + 'px;width:8px;height:8px;border-radius:50%"></i>'; return s; })();
+  var bulbsHtml = (function () { var s = ''; for (var r = 0; r < 2; r++) for (var c = 0; c < 4; c++) s += '<i data-k="bulb" style="left:' + (20 + c * 12) + 'px;top:' + (-3 + r * 11) + 'px;width:8px;height:8px;border-radius:50%"></i>'; return s; })();
   var SCENE = {
     pass: '<i data-k="ez" style="left:12px;top:6px;width:64px;height:62px;box-sizing:border-box;border-radius:14px;border-right:2.5px solid ' + C + '"></i>' +
       '<i data-k="ezs" style="left:12px;top:6px;width:62px;height:62px;border-radius:14px 0 0 14px;background:repeating-linear-gradient(115deg,rgba(243,241,255,.16) 0 3px,rgba(243,241,255,0) 3px 11px)"></i>' +
       '<i data-k="ezp" style="left:73px;top:61px;width:6px;height:8px;border-radius:2px;background:#FF7A2F"></i>' +
       fig('wr', '', leg('wrLegA') + leg('wrLegB') + PADS + HELMET + arm('M15 15L9 20M15 15L20.5 19', ' data-k="wrRun" style="transform-origin:15px 15px"') + arm('M13 15L20 6M18 15L24 8', ' data-k="wrCatch" style="transform-origin:15px 15px"')) +
       fig('qb', '', leg('qbLegA') + leg('qbLegB') + PADS + HELMET + arm('M11.5 15L4.5 19.5', ' data-k="qbDown"') + arm('M11.5 15V4.5', ' data-k="qbUp"') + arm('M19 14.5V4.5', ' data-k="qbArm" style="transform-origin:19px 14.5px"')) +
-      many(6, '<svg data-k="tw" width="12" height="12" viewBox="0 0 10 10" style="z-index:4"><path d="M5 0L6.1 3.9L10 5L6.1 6.1L5 10L3.9 6.1L0 5L3.9 3.9Z" fill="#fff"/></svg>'),
+      many(6, '<svg data-k="tw" width="12" height="12" viewBox="0 0 10 10" style="z-index:4"><path d="M5 0L6.1 3.9L10 5L6.1 6.1L5 10L3.9 6.1L0 5L3.9 3.9Z" fill="#fff"/></svg>') +
+      // the flip back to the official
+      '<svg data-k="tosser" width="30" height="40" viewBox="0 0 30 40" fill="none" style="left:27px;top:24px;z-index:1;transform:scaleX(-1)"><path d="M15 25L10.5 38M15 25L20.5 38" stroke="' + C + '" stroke-width="3.6" stroke-linecap="round"/>' + PADS + HELMET + arm('M18.5 15L20.5 21') + arm('M11.5 15V25', ' data-k="tossArm" style="transform-origin:11.5px 15px"') + '</svg>' +
+      fig('ref', '', '<path d="M15 25L11 38M15 25L20 38" stroke="#0B0718" stroke-width="3.6" stroke-linecap="round"/><path d="M9.5 13.5q0-2 2.5-2h6q2.5 0 2.5 2v12h-11z" fill="' + C + '"/><path d="M12 11.6V25.4M15 11.5V25.5M18 11.6V25.4" stroke="#0B0718" stroke-width="1.5"/><circle cx="15" cy="7" r="4.8" fill="' + C + '"/><path d="M10.2 6.2a4.8 4.8 0 0 1 9.6 0z" fill="#0B0718"/><path d="M10.6 6.2h-3.2" stroke="#0B0718" stroke-width="2" stroke-linecap="round"/>' + arm('M11.5 15L4.5 15.5M18 15.5L7 18.5', ' data-k="refArm" style="transform-origin:15px 15px"')),
+    hoop: '<svg data-k="passer" width="30" height="40" viewBox="0 0 30 40" fill="none" style="left:27px;top:24px;z-index:1;transform:scaleX(-1)"><path d="M15 25L10.5 38M15 25L20.5 38" stroke="' + C + '" stroke-width="3.6" stroke-linecap="round"/><path d="M9.5 13.5q0-2 2.5-2h6q2.5 0 2.5 2v12h-11z" fill="' + G + '"/><circle cx="15" cy="6.5" r="5" fill="' + C + '"/>' + arm('M12 15.5L5.5 16.5M18 16L7 18', ' data-k="passArm"') + '</svg>' +
+      fig('taker', '', '<path d="M15 25L11 38M15 25L20 38" stroke="' + C + '" stroke-width="3.6" stroke-linecap="round"/><path d="M9.5 13.5q0-2 2.5-2h6q2.5 0 2.5 2v12h-11z" fill="' + G + '"/><circle cx="15" cy="6.5" r="5" fill="' + C + '"/>' + arm('M11.5 15L4.5 15M18 15.5L7 18', ' data-k="takeArm" style="transform-origin:15px 15px"')),
     roll: many(5, '<i data-k="ghost" style="width:12px;height:12px;border-radius:50%;background:#F6F2E8"></i>') +
       '<svg data-k="bat" width="10" height="36" viewBox="0 0 10 36" style="top:21px;transform-origin:50% 100%;z-index:3"><path d="M5 1C7.8 1 8.7 3 8.5 7L6.5 30.5C6.5 31.5 7.4 32 7.4 33.3C7.4 35.6 2.6 35.6 2.6 33.3C2.6 32 3.5 31.5 3.5 30.5L1.5 7C1.3 3 2.2 1 5 1Z" fill="#E9D2A6" stroke="#A88454" stroke-width=".9"/><path d="M3.3 26.5h3.4M3.4 28.5h3.2" stroke="#A88454" stroke-width=".8"/></svg>' +
       '<svg data-k="hit" width="44" height="44" viewBox="0 0 44 44" fill="none" style="top:17px"><path d="M22 3V11M22 33V41M3 22H11M33 22H41M8.5 8.5L14 14M30 30L35.5 35.5M35.5 8.5L30 14M14 30L8.5 35.5" stroke="' + C + '" stroke-width="2.4" stroke-linecap="round"/></svg>' +
-      '<i data-k="pole" style="left:40px;top:-8px;width:4px;height:24px;background:#4A4380"></i>' +
-      '<i data-k="bank" style="left:14px;top:-34px;width:56px;height:30px;box-sizing:border-box;border-radius:6px;background:#1B1542;border:1.5px solid #6E66B8"></i>' + bulbsHtml +
+      '<i data-k="pole" style="left:40px;top:18px;width:4px;height:26px;background:#4A4380"></i>' +
+      '<i data-k="bank" style="left:14px;top:-7px;width:56px;height:28px;box-sizing:border-box;border-radius:6px;background:#1B1542;border:1.5px solid #6E66B8"></i>' + bulbsHtml +
       many(4, '<i data-k="spark" style="width:3px;height:3px;border-radius:50%;background:#fff;z-index:4"></i><i data-k="spark" style="width:3px;height:3px;border-radius:50%;background:' + G + ';z-index:4"></i>') +
       // the throw back
       '<svg data-k="thrower" width="30" height="40" viewBox="0 0 30 40" fill="none" style="left:27px;top:24px;z-index:1;transform:scaleX(-1)"><path d="M15 25L10.5 38M15 25L20.5 38" stroke="' + C + '" stroke-width="3.6" stroke-linecap="round"/>' + JERSEY + CAP + arm('M11.5 15L5 18.5') + '<circle cx="4.2" cy="18.8" r="3.2" fill="#9A552F"/>' + arm('M19 14.5V4.5', ' data-k="thArm" style="transform-origin:19px 14.5px"') + '</svg>' +
@@ -234,10 +262,11 @@
 
   window.hsScene = {
     has: function (fx) { return !!FX[fx] && !calm(); },
+    hasBack: function (fx) { return !!BACK[fx] && !calm(); },
     dur: function (fx) { return DUR[fx]; },
     // what the Sports button's circle and the menu carry for a scene
-    ball: function (fx) { return '<i class="hsm-chrome"></i><i class="hsm-ball">' + BALL[fx] + '</i>'; },
-    html: function (fx) { return '<div class="hsm-sc" aria-hidden="true">' + SCENE[fx] + '</div>'; },
+    ball: function (fx) { return BALL[fx] ? '<i class="hsm-chrome"></i><i class="hsm-ball">' + BALL[fx] + '</i>' : ''; },
+    html: function (fx) { return SCENE[fx] ? '<div class="hsm-sc" aria-hidden="true">' + SCENE[fx] + '</div>' : ''; },
     // the rail tucks: play the scene from where the league sat (D px right of home)
     tuck: function (m, fx, D) {
       m.classList.add('jsfx');
@@ -246,7 +275,8 @@
     },
     // Sports is tapped: the sport's own way back, when it has one and there's room for it
     back: function (m, fx, D) {
-      if (!BACK[fx] || D < 70 || calm() || !m.classList.contains('jsfx')) return 0;
+      if (!BACK[fx] || D < 70 || calm() || !m.querySelector('.hsm-chrome') || !m.querySelector('.hsm-sc')) return 0;
+      m.classList.add('jsfx'); // basketball's flight in is CSS, so this is where it hands over
       m.style.setProperty('--tb', BACK_DUR[fx] + 'ms');
       return run(m, BACK[fx], D, BACK_DUR[fx], null) ? BACK_DUR[fx] : 0;
     },
