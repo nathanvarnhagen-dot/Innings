@@ -878,12 +878,16 @@ function _hsRailBuild(E) {
   if (!m) { m = document.createElement('div'); m.id = 'hsm'; E.band.appendChild(m); E.band.classList.add('hsm'); E.menu = m; }
   var fx = HS_FX[R.sport] || 'roll', on = E.rail.querySelector('.gdk-lg.on .em'), lab = E.rail.querySelector('.gdk-lg.on .nm');
   var T = { roll: 700, pass: 790, hoop: 1030, puck: 890, kick: 1030 }[fx]; // v7.114.1: the "Faster" clocks (css/offseason.css --t matches)
-  R.dur = T;
-  m.style.setProperty('--d', Math.round(T * (fx === 'roll' ? 0.5 : fx === 'pass' ? 0.6 : 0.8)) + 'ms'); // the options wait for the ball to land
+  // v7.116.0: football, baseball, hockey and soccer play a scene (js/games/rail-scenes.js); basketball keeps its CSS hoop
+  var sc = !!(window.hsScene && window.hsScene.has(fx));
+  if (sc) T = window.hsScene.dur(fx);
+  R.dur = T; R.fx = fx; R.scene = sc;
+  if (!R.tucked) { try { if (window.hsScene) window.hsScene.rest(m); } catch (e) {} }
+  m.style.setProperty('--d', Math.round(T * (sc ? 0.82 : fx === 'roll' ? 0.5 : fx === 'pass' ? 0.6 : 0.8)) + 'ms'); // the options wait for the ball to land
   R.opts = _hsRailOpts(R.sport, R.off);
   m.setAttribute('data-fx', fx);
-  m.innerHTML = (fx === 'hoop' ? '<i class="hsm-fx" aria-hidden="true">' + HS_HOOP + '</i>' : fx === 'puck' ? '<i class="hsm-fx" aria-hidden="true">' + _hsGoalSvg('#E5484D', '2.5') + '</i>' : fx === 'kick' ? '<i class="hsm-fx" aria-hidden="true">' + _hsGoalSvg('#F3F1FF', '2.2') + '</i>' : '') +
-    '<button type="button" class="hsm-back" aria-label="Back to all sports" onclick="hsRailBack()"><span class="em" aria-hidden="true"><b>' + (on ? on.innerHTML : '') + '</b></span><span class="nm"><span class="a">' + _hsE(lab ? lab.textContent : '') + '</span><span class="z">Sports</span></span></button><i class="hsm-div" aria-hidden="true"></i>' +
+  m.innerHTML = (sc ? window.hsScene.html(fx) : fx === 'hoop' ? '<i class="hsm-fx" aria-hidden="true">' + HS_HOOP + '</i>' : fx === 'puck' ? '<i class="hsm-fx" aria-hidden="true">' + _hsGoalSvg('#E5484D', '2.5') + '</i>' : fx === 'kick' ? '<i class="hsm-fx" aria-hidden="true">' + _hsGoalSvg('#F3F1FF', '2.2') + '</i>' : '') +
+    '<button type="button" class="hsm-back" aria-label="Back to all sports" onclick="hsRailBack()"><span class="em" aria-hidden="true">' + (sc ? window.hsScene.ball(fx) : '') + '<b>' + (on ? on.innerHTML : '') + '</b></span><span class="nm"><span class="a">' + _hsE(lab ? lab.textContent : '') + '</span><span class="z">Sports</span></span></button><i class="hsm-div" aria-hidden="true"></i>' +
     R.opts.map(function (o, i) {
       return '<button type="button" class="hsm-o" data-v="' + o[0] + '" style="--i:' + i + '" onclick="hsRailGo(' + i + ')"><span class="em"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + o[2] + '"/></svg></span><span class="nm">' + o[1] + '</span></button>';
     }).join('');
@@ -914,15 +918,17 @@ function _hsRailTuck() {
   if (!E || !R.key || R.tucked) return;
   if (!E.rail.querySelector('.gdk-lg.on')) { R.t = setTimeout(_hsRailTuck, 400); return; } // the rail isn't drawn yet
   var m = _hsRailBuild(E), back = m.querySelector('.hsm-back');
-  clearTimeout(R.u);
-  E.band.classList.remove('untucking');
+  clearTimeout(R.u); clearTimeout(R.b);
+  E.band.classList.remove('untucking', 'hsback');
   // it starts where the league sits in the rail (--dx), then travels to the left edge;
   // the travel and the flight are keyframes on one clock (css/offseason.css)
-  back.style.setProperty('--dx', _hsRailDx(E) + 'px');
+  var dx = _hsRailDx(E);
+  back.style.setProperty('--dx', dx + 'px');
   void back.offsetWidth;
-  // the basketball's arc clears the top of the rail for a moment
+  // the basketball's arc, and every scene, clears the top of the rail for a moment
   clearTimeout(R.f);
-  if (m.getAttribute('data-fx') === 'hoop') { E.band.classList.add('fxfly'); R.f = setTimeout(function () { E.band.classList.remove('fxfly'); }, (R.dur || 1030) + 60); }
+  if (R.scene) { try { if (!window.hsScene.tuck(m, R.fx, dx)) window.hsScene.rest(m); } catch (e) { console.error('[rail scene]', e); try { window.hsScene.rest(m); } catch (e2) {} } }
+  if (m.getAttribute('data-fx') === 'hoop' || R.scene) { E.band.classList.add('fxfly'); R.f = setTimeout(function () { E.band.classList.remove('fxfly'); }, (R.dur || 1030) + 60); }
   E.band.classList.add('tuck');
   R.tucked = true;
 }
@@ -934,12 +940,21 @@ function hsRailBack() {
   R.tucked = false;
   clearTimeout(R.f);
   E.band.classList.remove('fxfly');
-  back.style.setProperty('--dx', _hsRailDx(E) + 'px');
+  var dx = _hsRailDx(E), menu = E.menu, own = 0;
+  back.style.setProperty('--dx', dx + 'px');
+  // v7.116.0: hockey passes it back, soccer kicks it back, baseball throws it back in; everything else rolls (or is thrown) home
+  try { if (R.scene && window.hsScene) { own = window.hsScene.back(menu, R.fx, dx); if (!own) window.hsScene.rest(menu); } } catch (e) { own = 0; console.error('[rail scene]', e); }
+  // …and the other leagues wait until the ball is on its way before they come back
+  clearTimeout(R.b); E.band.classList.remove('hsback');
+  if (own) { E.band.classList.add('fxfly', 'hsback'); R.b = setTimeout(function () { E.band.classList.remove('hsback'); }, Math.round(own * 0.5)); }
   E.band.classList.add('untucking');
   E.band.classList.remove('tuck');
   clearTimeout(R.u);
   // the ball is home: the rail's own button takes over in the same frame
-  R.u = setTimeout(function () { E.band.classList.remove('untucking'); }, 460);
+  R.u = setTimeout(function () {
+    E.band.classList.remove('untucking');
+    if (own) { E.band.classList.remove('fxfly'); try { window.hsScene.rest(menu); } catch (e) {} }
+  }, own ? own + 20 : 460);
 }
 // sport: the league showing on the Games page (null when the page isn't a league's); off: baseball's offseason page is up
 function hsRail(sport, off) {
@@ -950,19 +965,21 @@ function hsRail(sport, off) {
   if (key === R.key) return;
   var sameSport = sport && sport === R.sport, wasTucked = R.tucked;
   clearTimeout(R.t);
+  if (!(sameSport && wasTucked)) { try { if (window.hsScene) window.hsScene.rest(E.menu); } catch (e) {} }
   R.key = key; R.sport = sport || null; R.off = !!off;
   if (!key) {
     clearTimeout(R.u);
     R.tucked = false;
-    E.band.classList.remove('tuck', 'untucking', 'hsm', 'fxfly');
+    clearTimeout(R.b);
+    E.band.classList.remove('tuck', 'untucking', 'hsm', 'fxfly', 'hsback');
     if (E.menu && E.menu.parentNode) E.menu.parentNode.removeChild(E.menu);
     return;
   }
   // same league, different page (baseball's season line just landed): swap the options where they stand
   if (sameSport && wasTucked) { _hsRailBuild(E); return; }
-  clearTimeout(R.u);
+  clearTimeout(R.u); clearTimeout(R.b);
   R.tucked = false;
-  E.band.classList.remove('tuck', 'untucking');
+  E.band.classList.remove('tuck', 'untucking', 'hsback');
   _hsRailBuild(E);
   R.t = setTimeout(_hsRailTuck, R.fast ? 250 : 1800); // v7.113.0: a league you tapped tucks right away (v7.114.1: after a short beat)
   R.fast = false;

@@ -264,3 +264,24 @@ html.gdk-on #gdk{overflow-x:clip;max-width:calc(100% + 32px)}
 #hs-posm .pm button.hot{background:#F3F1FF;color:#1A1640}
 #hs-posm .pm button:focus-visible{outline:2px solid #A89FE8;outline-offset:-2px}
 @media (prefers-reduced-motion:reduce){.hb-seg .hb-grp,#hs-posm,#hs-posm .pm{transition:none}}
+
+/* ══ v7.116.0: the rail's scenes (js/games/rail-scenes.js) ══
+   Football, baseball, hockey and soccer are drawn frame by frame from script, so
+   while #hsm carries .jsfx the keyframes above stand down for the Sports button
+   and its props. The button's circle is a layer of its own (.hsm-chrome) so it can
+   fade while the emoji gives way to a drawn ball (.hsm-ball) that can spin and
+   squash. Props (.hsm-sc) sit hidden until a scene lights them. */
+#gdk-band #hsm.jsfx .hsm-back,#gdk-band #hsm.jsfx .hsm-back .em,#gdk-band #hsm.jsfx .hsm-back .em b,#gdk-band #hsm.jsfx .hsm-fx{animation:none!important}
+#gdk-band.untucking #hsm.jsfx .hsm-back .nm .a,#gdk-band.untucking #hsm.jsfx .hsm-back .nm .z{animation-duration:var(--tb,.45s)}
+.hsm-chrome,.hsm-ball{position:absolute;left:-2px;top:-2px;right:-2px;bottom:-2px;display:none;pointer-events:none}
+.hsm-chrome{border-radius:50%;box-sizing:border-box;background:rgba(168,159,232,.3);border:2px solid #F3F1FF;box-shadow:0 0 0 3px rgba(168,159,232,.3)}
+.hsm-ball{align-items:center;justify-content:center;opacity:0;will-change:transform,opacity}
+.hsm-ball svg{display:block;overflow:visible}
+#hsm.jsfx .hsm-back .em{position:relative;background:transparent;border-color:transparent;box-shadow:none}
+#hsm.jsfx .hsm-back .em b{position:relative}
+#hsm.jsfx .hsm-chrome{display:block}
+#hsm.jsfx .hsm-ball{display:flex}
+.hsm-sc{position:absolute;left:0;top:0;right:0;bottom:0;pointer-events:none}
+.hsm-sc>[data-k]{position:absolute;display:block;opacity:0;pointer-events:none}
+.hsm-sc svg{overflow:visible}
+#gdk-band.hsback #gdk-rail .gdk-lg{opacity:0;transform:translateY(14px) scale(.86)}

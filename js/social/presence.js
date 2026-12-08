@@ -166,6 +166,17 @@
   // Next bigger build: add an entry at the TOP of WHATS_NEW.
   var WHATS_NEW = [
     {
+      id: 'v7.116.0', at: '2026-12-08T00:40:00-08:00',
+      title: 'Every sport, its moment',
+      sub: 'Tap a sport on Games and watch the top bar.',
+      items: function () {
+        return [
+          { icon: 'trophy', title: 'The moment you’d text about', body: 'Football is a touchdown pass caught in stride. Baseball is a home run into the lights. Hockey is a slap shot and the goal light. Soccer finds the top corner.' },
+          { icon: 'history', title: 'And the way back', body: 'Tap Sports and the puck is passed back, the soccer ball is kicked back, and the baseball is thrown back in.' }
+        ];
+      }
+    },
+    {
       id: 'v7.115.0', at: '2026-12-07T23:45:00-08:00',
       title: 'NBA standings, every season',
       sub: 'Team colors, the last five, and any year back to 1946-47.',
