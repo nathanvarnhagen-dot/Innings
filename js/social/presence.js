@@ -166,6 +166,18 @@
   // Next bigger build: add an entry at the TOP of WHATS_NEW.
   var WHATS_NEW = [
     {
+      id: 'v7.115.0', at: '2026-12-07T23:45:00-08:00',
+      title: 'NBA standings, every season',
+      sub: 'Team colors, the last five, and any year back to 1946-47.',
+      items: function () {
+        return [
+          { icon: 'bars', title: 'The last five, at a glance', body: 'On Games › NBA › Standings, each team’s row is in its colors with its last five opponents: a green ring for a win, dimmed for a loss. Tap a team for the dates and scores.' },
+          { icon: 'history', title: 'Last year, and every other year', body: 'Tap last season, or Other years for any season. Past seasons show how far each team got and its last series. Tap a team for its whole playoff run.' },
+          { icon: 'trophy', title: 'The bracket', body: 'Tap Bracket for the play-in and playoffs: what they’d be if the season ended today, or how a past season played out.' }
+        ];
+      }
+    },
+    {
       id: 'v7.113.0', at: '2026-12-04T13:30:00-08:00',
       title: 'Hold IF or OF',
       sub: 'One position at a time, and a quicker rail.',

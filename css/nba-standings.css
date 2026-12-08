@@ -1,0 +1,86 @@
+/* ══ NBA STANDINGS (v7.115.0) — split team-color rows, the season rail, the
+   year sheet and the bracket. Drawn by js/games/nba-standings.js. ══ */
+#screen-nba-standings{background:radial-gradient(130% 46% at 50% 0%,#2B2466 0%,#0E0B24 62%)}
+#screen-nba-standings .ns3-head{display:flex;align-items:center;gap:12px;padding:14px 16px 12px;padding-top:calc(env(safe-area-inset-top,20px) + 14px);flex-shrink:0}
+#screen-nba-standings .ns3-back{width:44px;height:44px;border-radius:50%;background:rgba(14,11,36,.7);border:1px solid rgba(168,159,232,.18);box-shadow:inset 0 1px 0 rgba(255,255,255,.12);display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0}
+#screen-nba-standings .ns3-title{flex:1;font-size:20px;font-weight:700;letter-spacing:-.01em;color:#F4F2FF;white-space:nowrap}
+.ns3-flip{height:44px;padding:0 14px 0 12px;border-radius:22px;background:rgba(168,159,232,.16);border:1px solid rgba(168,159,232,.4);box-shadow:inset 0 1px 0 rgba(255,255,255,.2);display:flex;align-items:center;gap:7px;font-family:inherit;font-size:14px;font-weight:700;color:#F4F2FF;cursor:pointer;flex-shrink:0}
+.ns3-flip svg{color:#CFC9FF}
+#ns-tabs{display:flex;gap:4px;margin:0 16px;padding:4px;border-radius:16px;background:rgba(14,11,36,.6);border:1px solid rgba(168,159,232,.14);flex-shrink:0}
+.ns3-tab{flex:1;height:44px;border-radius:12px;border:0;background:none;text-align:center;font-family:inherit;font-size:14px;font-weight:600;color:#A9A4CF;cursor:pointer}
+.ns3-tab.on{font-weight:700;color:#fff;background:rgba(168,159,232,.22);box-shadow:inset 0 0 0 1px rgba(168,159,232,.45),inset 0 1px 0 rgba(255,255,255,.2)}
+#ns-rail{display:flex;gap:8px;padding:12px 16px 0;flex-shrink:0}
+.ns3-chip{flex:1;height:44px;border-radius:22px;border:0;text-align:center;font-family:inherit;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;cursor:pointer;background:rgba(14,11,36,.6);box-shadow:inset 0 0 0 1px rgba(168,159,232,.16);color:#B9B4E0}
+.ns3-chip.on{background:rgba(168,159,232,.26);box-shadow:inset 0 0 0 1px rgba(168,159,232,.6),inset 0 1px 0 rgba(255,255,255,.22);color:#fff}
+#ns-scroll{flex:1;overflow-y:auto;overflow-x:hidden;padding:0 16px 28px;background:none}
+#ns-content{color:#F4F2FF}
+#ns-content .ns-msg{padding:40px 0}
+.ns3-meta{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 2px 8px;font-size:11px;color:#A9A4CF}
+.ns3-card{margin-bottom:12px;border-radius:20px;padding:10px 6px 4px;background:linear-gradient(180deg,rgba(168,159,232,.13),rgba(168,159,232,.05));border:1px solid rgba(168,159,232,.18);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 12px 28px rgba(4,2,16,.45)}
+.ns3-zone{display:flex;align-items:center;gap:8px;padding:0 8px 8px;font-size:10px;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
+.ns3-zone i{flex:1;height:1px;background:rgba(168,159,232,.16)}
+.ns3-note{padding:0 8px 8px;margin-top:-2px;font-size:12px;line-height:1.35;color:#C4C0E4}
+.ns3-row{border-radius:14px;overflow:hidden;margin-bottom:4px;background:#15112F}
+.ns3-row.mine{box-shadow:0 0 0 1.5px rgba(255,199,44,.75),0 0 16px rgba(255,199,44,.2)}
+.ns3-main{width:100%;box-sizing:border-box;min-height:64px;display:grid;grid-template-columns:16px 34px minmax(0,1fr) 128px;column-gap:8px;align-items:center;padding:8px 10px 8px 8px;border:0;font-family:inherit;text-align:left;color:#fff;cursor:pointer}
+.ns3-rk{text-align:center;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
+.ns3-bdg{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;color:#fff;background:#0E0B24;flex-shrink:0}
+.ns3-bdg.sm{width:30px;height:30px;font-size:9px}
+.ns3-nmc{display:flex;flex-direction:column;gap:3px;min-width:0}
+.ns3-nm{font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ns3-sub{display:flex;align-items:center;gap:5px;font-size:11px;font-weight:600;white-space:nowrap;opacity:.94}
+.ns3-rt{display:flex;flex-direction:column;align-items:flex-end;gap:6px;min-width:0}
+.ns3-top{display:flex;align-items:baseline;gap:6px}
+.ns3-rec{font-size:18px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:#fff}
+.ns3-stk{font-size:12px;font-weight:700}
+.ns3-stk.w,.ns3-res.w{color:#7CE0B5}
+.ns3-stk.l,.ns3-res.l{color:#F0936B}
+.ns3-l5{display:flex;gap:4px}
+.ns3-l10{font-size:11px;color:#C4C0E4;font-variant-numeric:tabular-nums}
+.ns3-mini{width:22px;height:22px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:7.5px;font-weight:800;letter-spacing:-.02em;flex-shrink:0;box-shadow:0 0 0 1.5px rgba(255,255,255,.28)}
+.ns3-mini.sm{width:20px;height:20px;font-size:7px}
+.ns3-mini.w{box-shadow:0 0 0 1.5px #7CE0B5}
+.ns3-mini.l{opacity:.5;box-shadow:0 0 0 1.5px #77729F}
+.ns3-tag{font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap;padding:2px 7px;border-radius:6px;background:rgba(255,255,255,.09);color:#DAD6F2}
+.ns3-tag.gold{background:rgba(245,200,75,.18);color:#F5C84B}
+.ns3-tag.far{background:rgba(168,159,232,.22);color:#D6D1FF}
+.ns3-tag.pi{background:rgba(242,184,102,.14);color:#F2B866}
+.ns3-tag.miss{background:rgba(255,255,255,.05);color:#B9B4E0}
+.ns3-more{padding:2px 12px 10px;animation:ns3drop .26s cubic-bezier(.2,.8,.2,1)}
+.ns3-gm{display:flex;align-items:center;gap:8px;height:34px;border-top:1px solid rgba(168,159,232,.12);font-size:12px;color:#F4F2FF}
+.ns3-gm-d{width:50px;color:#A9A4CF;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ns3-gm-n{flex:1;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ns3-res{padding:3px 8px;border-radius:7px;font-size:11px;font-weight:700;font-variant-numeric:tabular-nums;color:#DAD6F2;background:rgba(255,255,255,.07)}
+.ns3-res.w{background:rgba(124,224,181,.17)}
+.ns3-res.l{background:none;box-shadow:inset 0 0 0 1px rgba(240,147,107,.5)}
+.ns3-team{width:100%;min-height:44px;margin-top:6px;border-radius:12px;border:1px solid rgba(168,159,232,.3);background:rgba(168,159,232,.12);font-family:inherit;font-size:13px;font-weight:700;color:#F4F2FF;cursor:pointer}
+.ns3-champ{display:flex;align-items:center;gap:12px;margin:2px 0 12px;padding:12px 14px;border-radius:16px;background:rgba(245,200,75,.1);border:1px solid rgba(245,200,75,.34);box-shadow:inset 0 1px 0 rgba(255,236,170,.2);animation:ns3drop .26s cubic-bezier(.2,.8,.2,1)}
+.ns3-champ-ic{width:40px;height:40px;border-radius:50%;background:rgba(245,200,75,.16);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.ns3-champ small{display:block;font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#F5C84B}
+.ns3-champ b{display:block;font-size:16px;font-weight:700;margin:2px 0}
+.ns3-champ em{display:block;font-style:normal;font-size:12px;color:#C9C5E6}
+/* the bracket */
+.ns3-match{border-radius:14px;overflow:hidden;margin-bottom:8px;background:#15112F}
+.ns3-bt{min-height:48px;box-sizing:border-box;display:grid;grid-template-columns:16px 30px minmax(0,1fr) auto;column-gap:8px;align-items:center;padding:6px 12px 6px 8px;border-top:1px solid rgba(6,4,20,.7);color:#fff}
+.ns3-bt.lost{opacity:.5}
+.ns3-bt-sd{text-align:center;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
+.ns3-bt-nm{font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ns3-bt-sc{display:flex;align-items:center;gap:6px}
+.ns3-bt-sc b{min-width:14px;text-align:right;font-size:18px;font-weight:800;font-variant-numeric:tabular-nums}
+.ns3-bt.tbd{display:flex;gap:8px;min-height:44px;font-size:13px;font-weight:500;color:#C4C0E4}
+.ns3-bt.tbd i{width:30px;height:30px;margin-left:24px;border-radius:50%;box-sizing:border-box;border:1.5px dashed #77729F;flex-shrink:0}
+.ns3-cap{padding:7px 12px 8px;border-top:1px solid rgba(168,159,232,.12);font-size:11px;font-weight:600;color:#F2B866}
+/* every season */
+#ns-sheet{display:none;position:absolute;inset:0;z-index:40;flex-direction:column;justify-content:flex-end}
+#ns-sheet.show{display:flex}
+.ns3-sheet-bg{position:absolute;inset:0;border:0;background:rgba(6,4,20,.66);animation:ns3fade .22s ease-out}
+.ns3-sheet{position:relative;background:#1A1640;border-radius:26px 26px 0 0;border-top:1px solid rgba(168,159,232,.34);padding:10px 16px calc(env(safe-area-inset-bottom,0px) + 24px);animation:ns3up .34s cubic-bezier(.2,.8,.2,1)}
+.ns3-grab{width:38px;height:4px;border-radius:2px;background:rgba(168,159,232,.4);margin:0 auto 14px}
+.ns3-sheet-t{font-size:17px;font-weight:700;color:#F4F2FF;padding:0 4px 10px}
+.ns3-years{max-height:52vh;overflow-y:auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;scrollbar-width:none}
+.ns3-years::-webkit-scrollbar{display:none}
+.ns3-yr{height:44px;border-radius:12px;border:0;font-family:inherit;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;cursor:pointer;background:rgba(14,11,36,.6);box-shadow:inset 0 0 0 1px rgba(168,159,232,.16);color:#B9B4E0}
+.ns3-yr.on{background:rgba(168,159,232,.26);box-shadow:inset 0 0 0 1px rgba(168,159,232,.6);color:#fff}
+@keyframes ns3up{from{transform:translateY(100%)}to{transform:none}}
+@keyframes ns3fade{from{opacity:0}to{opacity:1}}
+@keyframes ns3drop{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}

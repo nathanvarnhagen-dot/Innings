@@ -179,6 +179,23 @@ module.exports = async function handler(req, res) {
       res.status(200).json({ polls: polls });
       return;
     }
+    // v7.115.0: the NBA standings page: each team's last five games, and a
+    // season's play-in and playoff series (any year ESPN's scoreboard has)
+    if (mode === 'last5' && league === 'nba') {
+      const teams = await _nbaLast5(path);
+      res.setHeader('Cache-Control', 's-maxage=300, stale-while-revalidate=900');
+      res.status(200).json({ teams: teams });
+      return;
+    }
+    if (mode === 'playoffs' && league === 'nba') {
+      const y = Number(req.query.season);
+      if (!(y > 1946 && y < 2100)) { res.status(400).json({ error: 'Missing season (the year it ended, e.g. 2026 for 2025-26)' }); return; }
+      const po = await _nbaPlayoffs(path, y);
+      const past = y < new Date().getUTCFullYear();
+      res.setHeader('Cache-Control', po && past ? 's-maxage=86400, stale-while-revalidate=604800' : 's-maxage=300, stale-while-revalidate=900');
+      res.status(200).json(po || { season: y, error: 'Playoffs unavailable', playin: [], series: [], champion: null });
+      return;
+    }
     // v7.90.0: the NBA's two conference tables and its six divisions
     if (mode === 'standings' && league === 'nba') {
       const q = req.query.season ? '&season=' + encodeURIComponent(req.query.season) : '';
@@ -1070,6 +1087,90 @@ function summarizeNbaStandings(data) {
     out[key].sort(_nbaOrder);
   });
   return out;
+}
+
+// ── NBA STANDINGS EXTRAS (v7.115.0) ──
+// Last five: one scoreboard call across the past 18 days, folded per team.
+// Playoffs: one scoreboard call across the spring, kept to the play-in and
+// postseason season types, then folded into series by the pair of teams.
+// A series' round comes from ESPN's headline when it has one, otherwise from
+// how many series each side had already played.
+function _nsYmd(d) { return d.toISOString().slice(0, 10).replace(/-/g, ''); }
+function _nsSide(x) { return { id: x.id, abbr: x.abbr, name: x.name, short: x.short || x.name }; }
+async function _nbaLast5(path) {
+  var now = new Date(), from = new Date(now.getTime() - 18 * 864e5);
+  var sb = await _phGet('https://site.api.espn.com/apis/site/v2/sports/' + path + '/scoreboard?dates=' + _nsYmd(from) + '-' + _nsYmd(now) + '&limit=400', 9000);
+  var out = {};
+  _phGames(sb).filter(function (g) { return g.state === 'post' && g.away.score != null && g.home.score != null && g.away.score !== g.home.score && _phTeamSet(g.away) && _phTeamSet(g.home); })
+    .sort(function (a, b) { return a.t - b.t; })
+    .forEach(function (g) {
+      [[g.away, g.home, false], [g.home, g.away, true]].forEach(function (p) {
+        var me = p[0], op = p[1];
+        (out[me.abbr] = out[me.abbr] || []).push({ id: g.id, iso: g.iso, home: p[2], w: me.score > op.score, pf: me.score, pa: op.score, opp: op.abbr, oppId: op.id, oppName: op.short || op.name });
+      });
+    });
+  Object.keys(out).forEach(function (k) { out[k] = out[k].slice(-5); });
+  return out;
+}
+function _nsRoundKey(head) {
+  var h = String(head || '');
+  if (!h) return null;
+  if (/play-?in/i.test(h)) return 'pi';
+  if (/semi/i.test(h)) return 'r2';
+  if (/(conf\w*\.?|east\w*|west\w*)\s+finals?/i.test(h)) return 'cf';
+  if (/finals?/i.test(h)) return 'f';
+  if (/(1st|first)\s+round|round\s+(1|one)\b|quarter/i.test(h)) return 'r1';
+  if (/(2nd|second)\s+round|round\s+(2|two)\b/i.test(h)) return 'r2';
+  return null;
+}
+async function _nbaPlayoffs(path, y) {
+  var range = y === 2020 ? [y + '0810', y + '1015'] : y === 2021 ? [y + '0515', y + '0725'] : [y + '0408', y + '0705'];
+  var sb = await _phGet('https://site.api.espn.com/apis/site/v2/sports/' + path + '/scoreboard?dates=' + range[0] + '-' + range[1] + '&limit=500', 12000);
+  if (!sb || !Array.isArray(sb.events)) return null;
+  var evs = sb.events.filter(function (e) {
+    var s = e.season || {}, ty = Number(s.type), slug = String(s.slug || '');
+    return ty === 3 || ty === 5 || /post-?season|play-?in/i.test(slug);
+  });
+  var games = _phGames({ events: evs }).filter(function (g) { return _phTeamSet(g.away) && _phTeamSet(g.home); }).sort(function (a, b) { return a.t - b.t; });
+  var isPi = function (g) { return /play-?in/i.test(g.slug + ' ' + g.head); };
+  var done = function (g) { return g.state === 'post' && g.away.score != null && g.home.score != null && g.away.score !== g.home.score; };
+  var playin = games.filter(isPi).map(function (g) {
+    var a = _nsSide(g.away), h = _nsSide(g.home);
+    a.score = g.away.score; h.score = g.home.score;
+    return { id: g.id, iso: g.iso, away: a, home: h, winner: done(g) ? (g.away.score > g.home.score ? a.abbr : h.abbr) : null };
+  });
+  var map = {}, order = [];
+  games.filter(function (g) { return !isPi(g); }).forEach(function (g) {
+    var k = [g.away.id, g.home.id].sort().join('-');
+    if (!map[k]) { map[k] = { a: _nsSide(g.home), b: _nsSide(g.away), wa: 0, wb: 0, t: g.t, head: g.head, pending: false, n: 0 }; order.push(k); }
+    var S = map[k];
+    if (!S.head && g.head) S.head = g.head;
+    if (done(g)) { S.n++; var w = g.away.score > g.home.score ? g.away.id : g.home.id; if (w === S.a.id) S.wa++; else S.wb++; }
+    else if (g.state !== 'post') S.pending = true;
+  });
+  var played = {}, top = 0, live = y >= new Date().getUTCFullYear();
+  var list = order.map(function (k) {
+    var S = map[k];
+    S.idx = 1 + Math.max(played[S.a.id] || 0, played[S.b.id] || 0);
+    played[S.a.id] = played[S.b.id] = S.idx;
+    if (S.idx > top) top = S.idx;
+    return S;
+  });
+  var NAMES = { r1: 'First round', r2: 'Conference semifinals', cf: 'Conference finals', f: 'NBA Finals' };
+  var series = list.map(function (S) {
+    var key = _nsRoundKey(S.head);
+    if (!key || key === 'pi') {
+      var back = top - S.idx; // 0 = the last round played
+      key = live ? (['r1', 'r2', 'cf', 'f'][S.idx - 1] || 'r1') : back === 0 ? 'f' : back === 1 ? 'cf' : back === 2 ? 'r2' : 'r1';
+    }
+    var mx = Math.max(S.wa, S.wb);
+    var won = !S.pending && S.wa !== S.wb && (live ? mx >= 4 : mx >= 1);
+    var a = S.a, b = S.b;
+    a.wins = S.wa; b.wins = S.wb;
+    return { round: key, name: NAMES[key], a: a, b: b, winner: won ? (S.wa > S.wb ? a.abbr : b.abbr) : null, t: S.t };
+  });
+  var fin = series.filter(function (x) { return x.round === 'f'; })[0];
+  return { season: y, playin: playin, series: series, champion: fin && fin.winner ? fin.winner : null };
 }
 
 function _winPctNfl(t) { return (t.w + t.l) > 0 ? t.w / (t.w + t.l) : 0; }

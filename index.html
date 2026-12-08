@@ -91,6 +91,7 @@
 <link rel="stylesheet" href="css/how-it-works.css?v=7.85.0">
 <link rel="stylesheet" href="css/offseason.css?v=7.113.0">
 <link rel="stylesheet" href="css/player-stack.css?v=7.110.0">
+<link rel="stylesheet" href="css/nba-standings.css?v=7.115.0">
 </head>
 <body>
 <!-- ═══ IPAD LANDSCAPE SIDEBAR — hidden below the tablet-landscape
@@ -1861,19 +1862,23 @@
   </div>
 </div>
 
-<!-- ═══ NBA STANDINGS (v7.90.0) — East / West / Divisions, drawn by
-     js/games/nba-standings.js ═══ -->
+<!-- ═══ NBA STANDINGS (v7.90.0, rebuilt v7.115.0) — East / West / Divisions,
+     the season rail, every past season and the bracket, drawn by
+     js/games/nba-standings.js; styles in css/nba-standings.css ═══ -->
 <div class="screen" id="screen-nba-standings">
-  <div style="background:var(--card);padding:14px 16px;padding-top:calc(env(safe-area-inset-top, 20px) + 14px);border-bottom:0.5px solid var(--rule);display:flex;align-items:center;gap:12px;flex-shrink:0">
-    <button onclick="navBack()" aria-label="Back" style="background:var(--bg);border:0.5px solid var(--rule);border-radius:50%;width:34px;height:34px;display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0">
-      <svg width="8" height="13" viewBox="0 0 8 13" fill="none" stroke="var(--mid)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="7 1 1 6.5 7 12"/></svg>
+  <div class="ns3-head">
+    <button class="ns3-back" onclick="navBack()" aria-label="Back">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#D9D5F5" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
     </button>
-    <div style="font-size:16px;font-weight:700;color:#fff">NBA Standings</div>
+    <div class="ns3-title">NBA Standings</div>
+    <button class="ns3-flip" id="ns-flip" onclick="nsFlip()"></button>
   </div>
-  <div id="ns-tabs" style="display:flex;gap:6px;padding:12px 16px;background:var(--card);flex-shrink:0"></div>
-  <div class="scroll-bare" style="flex:1;overflow-y:auto;background:var(--bg);padding:14px 16px 28px">
+  <div id="ns-tabs"></div>
+  <div id="ns-rail"></div>
+  <div class="scroll-bare" id="ns-scroll">
     <div id="ns-content"></div>
   </div>
+  <div id="ns-sheet"></div>
 </div>
 <!-- ═══ COLLEGE BASKETBALL TOP 25 (v7.91.0) — the trophy on the college
      basketball Games page opens this; js/games/college-hoops.js ═══ -->
@@ -4321,7 +4326,7 @@
     </div>
   </div>
 </div>
-<script src="js/core/build.js?v=7.114.0"></script>
+<script src="js/core/build.js?v=7.115.0"></script>
 <script src="js/core/no-zoom.js?v=7.104.4"></script>
 <script src="js/core/native-bridge.js?v=7.50.1"></script>
 <script src="js/core/navigation.js?v=7.75.1"></script>
@@ -4356,7 +4361,7 @@
 <script src="js/games/recaps.js?v=7.91.0"></script>
 <script src="js/games/breaks-weeks-and-flourishes.js?v=7.91.0"></script>
 <script src="js/games/playoffs-and-favorite-teams.js?v=7.94.0"></script>
-<script src="js/games/nba-standings.js?v=7.90.0"></script>
+<script src="js/games/nba-standings.js?v=7.115.0"></script>
 <script src="js/games/college-hoops.js?v=7.91.0"></script>
 <script src="js/games/football-field.js?v=7.50.1"></script>
 <script src="js/games/basketball-court.js?v=7.91.0"></script>
@@ -4372,7 +4377,7 @@
 <script src="js/events/osl-photos.js?v=7.50.1"></script>
 <script src="js/social/notifications.js?v=7.58.0"></script>
 <script src="js/social/friends-and-profiles.js?v=7.75.0"></script>
-<script src="js/social/presence.js?v=7.113.0"></script>
+<script src="js/social/presence.js?v=7.115.0"></script>
 <script src="js/games/rulebooks.js?v=7.92.0"></script>
 <script src="js/games/memory-ticket.js?v=7.114.0"></script>
 <script src="js/core/desktop-layout.js?v=7.91.0"></script>
