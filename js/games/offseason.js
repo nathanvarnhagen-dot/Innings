@@ -877,7 +877,7 @@ function _hsRailBuild(E) {
   var R = window._hsRailS, m = E.menu;
   if (!m) { m = document.createElement('div'); m.id = 'hsm'; E.band.appendChild(m); E.band.classList.add('hsm'); E.menu = m; }
   var fx = HS_FX[R.sport] || 'roll', on = E.rail.querySelector('.gdk-lg.on .em'), lab = E.rail.querySelector('.gdk-lg.on .nm');
-  var T = { roll: 450, pass: 510, hoop: 660, puck: 570, kick: 660 }[fx]; // v7.113.0: about 2.4x faster (css/offseason.css --t matches)
+  var T = { roll: 700, pass: 790, hoop: 1030, puck: 890, kick: 1030 }[fx]; // v7.114.1: the "Faster" clocks (css/offseason.css --t matches)
   R.dur = T;
   m.style.setProperty('--d', Math.round(T * (fx === 'roll' ? 0.5 : fx === 'pass' ? 0.6 : 0.8)) + 'ms'); // the options wait for the ball to land
   R.opts = _hsRailOpts(R.sport, R.off);
@@ -922,7 +922,7 @@ function _hsRailTuck() {
   void back.offsetWidth;
   // the basketball's arc clears the top of the rail for a moment
   clearTimeout(R.f);
-  if (m.getAttribute('data-fx') === 'hoop') { E.band.classList.add('fxfly'); R.f = setTimeout(function () { E.band.classList.remove('fxfly'); }, (R.dur || 660) + 60); }
+  if (m.getAttribute('data-fx') === 'hoop') { E.band.classList.add('fxfly'); R.f = setTimeout(function () { E.band.classList.remove('fxfly'); }, (R.dur || 1030) + 60); }
   E.band.classList.add('tuck');
   R.tucked = true;
 }
@@ -939,7 +939,7 @@ function hsRailBack() {
   E.band.classList.remove('tuck');
   clearTimeout(R.u);
   // the ball is home: the rail's own button takes over in the same frame
-  R.u = setTimeout(function () { E.band.classList.remove('untucking'); }, 330);
+  R.u = setTimeout(function () { E.band.classList.remove('untucking'); }, 460);
 }
 // sport: the league showing on the Games page (null when the page isn't a league's); off: baseball's offseason page is up
 function hsRail(sport, off) {
@@ -964,13 +964,13 @@ function hsRail(sport, off) {
   R.tucked = false;
   E.band.classList.remove('tuck', 'untucking');
   _hsRailBuild(E);
-  R.t = setTimeout(_hsRailTuck, R.fast ? 60 : 1800); // v7.113.0: a league you tapped tucks right away
+  R.t = setTimeout(_hsRailTuck, R.fast ? 250 : 1800); // v7.113.0: a league you tapped tucks right away (v7.114.1: after a short beat)
   R.fast = false;
 }
 // a league tapped in the rail: the one you're on tucks straight away, a new one after a beat
 function hsRailPick(key) {
   var R = window._hsRailS;
-  if (key === R.sport && R.key && !R.tucked) { clearTimeout(R.t); R.t = setTimeout(_hsRailTuck, 60); return; }
+  if (key === R.sport && R.key && !R.tucked) { clearTimeout(R.t); R.t = setTimeout(_hsRailTuck, 250); return; }
   R.fast = true;
 }
 

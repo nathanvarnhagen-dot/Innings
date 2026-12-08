@@ -169,7 +169,7 @@ html.gdk-on #gdk{overflow-x:clip;max-width:calc(100% + 32px)}
 .hsm-o .nm{letter-spacing:.03em!important}
 .hsm-o.on{color:#fff!important}
 .hsm-o.on .em{background:#F3F1FF;color:#1A1640;border:0}
-#gdk-band.tuck .hsm-o{opacity:1;transform:none;pointer-events:auto;transition:opacity .16s ease calc(var(--d,260ms) + var(--i)*20ms),transform .24s cubic-bezier(.22,1,.36,1) calc(var(--d,260ms) + var(--i)*20ms)}
+#gdk-band.tuck .hsm-o{opacity:1;transform:none;pointer-events:auto;transition:opacity .2s ease calc(var(--d,260ms) + var(--i)*30ms),transform .32s cubic-bezier(.22,1,.36,1) calc(var(--d,260ms) + var(--i)*30ms)}
 @media (prefers-reduced-motion:reduce){#gdk-band.hsm #gdk-rail .gdk-lg,.hsm-back,.hsm-back .em,.hsm-div,.hsm-o,#gdk-band.tuck .hsm-o,#gdk-band.tuck .hsm-div{transition:none!important}#gdk-band.tuck .hsm-back .em{transform:none}}
 
 /* ══ v7.106.1: the rail tucks in every league, each sport its own way — one clock, real arcs ══
@@ -180,12 +180,13 @@ html.gdk-on #gdk{overflow-x:clip;max-width:calc(100% + 32px)}
    pieces. The league's name fades to "Sports" as it lands. The prop (.hsm-fx:
    a hoop or a net) is only there while the ball is on its way. Tapping Sports
    plays it back: the ball rolls (or is thrown) home and the name returns. */
-/* v7.113.0: every clock about 2.4x faster (js/games/offseason.js T matches) */
-#hsm{--t:.45s}
-#hsm[data-fx="pass"]{--t:.51s}
-#hsm[data-fx="hoop"]{--t:.66s}
-#hsm[data-fx="puck"]{--t:.57s}
-#hsm[data-fx="kick"]{--t:.66s}
+/* v7.113.0: every clock about 2.4x faster; v7.114.1: eased back to "Faster", about 1.55x
+   slower than that, so each flight can be read (js/games/offseason.js T matches) */
+#hsm{--t:.7s}
+#hsm[data-fx="pass"]{--t:.79s}
+#hsm[data-fx="hoop"]{--t:1.03s}
+#hsm[data-fx="puck"]{--t:.89s}
+#hsm[data-fx="kick"]{--t:1.03s}
 #hsm .hsm-back{position:relative;z-index:2;will-change:transform}
 #hsm .hsm-back .em{will-change:transform}
 #hsm .hsm-back .em b{display:flex;align-items:center;justify-content:center;font-weight:400}
@@ -193,8 +194,8 @@ html.gdk-on #gdk{overflow-x:clip;max-width:calc(100% + 32px)}
 #hsm .hsm-back .nm .z{position:absolute;left:50%;top:0;transform:translateX(-50%);opacity:0}
 #gdk-band.tuck #hsm .hsm-back .nm .a{animation:hsmOut var(--t) linear both}
 #gdk-band.tuck #hsm .hsm-back .nm .z{animation:hsmIn var(--t) linear both}
-#gdk-band.untucking #hsm .hsm-back .nm .a{animation:hsmIn .32s linear both}
-#gdk-band.untucking #hsm .hsm-back .nm .z{animation:hsmOut .32s linear both}
+#gdk-band.untucking #hsm .hsm-back .nm .a{animation:hsmIn .45s linear both}
+#gdk-band.untucking #hsm .hsm-back .nm .z{animation:hsmOut .45s linear both}
 #gdk-band.fxfly{overflow:visible}
 .hsm-fx{position:absolute;display:block;opacity:0;pointer-events:none;transform-origin:100% 50%}
 .hsm-fx svg{display:block}
@@ -217,9 +218,9 @@ html.gdk-on #gdk{overflow-x:clip;max-width:calc(100% + 32px)}
 #gdk-band.tuck #hsm[data-fx="kick"] .hsm-back{animation:hsmXKick var(--t) linear both}
 #gdk-band.tuck #hsm[data-fx="kick"] .hsm-back .em{animation:hsmKick var(--t) linear both}
 /* coming back */
-#gdk-band.untucking #hsm .hsm-back{animation:hsmXBack .32s cubic-bezier(.45,0,.15,1) both}
-#gdk-band.untucking #hsm .hsm-back .em{animation:hsmRollBack .32s cubic-bezier(.45,0,.15,1) both}
-#gdk-band.untucking #hsm[data-fx="pass"] .hsm-back .em{animation:hsmPassBack .32s linear both}
+#gdk-band.untucking #hsm .hsm-back{animation:hsmXBack .45s cubic-bezier(.45,0,.15,1) both}
+#gdk-band.untucking #hsm .hsm-back .em{animation:hsmRollBack .45s cubic-bezier(.45,0,.15,1) both}
+#gdk-band.untucking #hsm[data-fx="pass"] .hsm-back .em{animation:hsmPassBack .45s linear both}
 @keyframes hsmOut{0%{opacity:1}22%{opacity:0}100%{opacity:0}}
 @keyframes hsmIn{0%{opacity:0}78%{opacity:0}100%{opacity:1}}
 @keyframes hsmXEase{from{transform:translateX(var(--dx,0px))}to{transform:translateX(0)}}
