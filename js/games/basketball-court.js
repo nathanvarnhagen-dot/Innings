@@ -548,7 +548,7 @@ function _bkxSpotHtml(m, st) {
     var shot = function (r) { return !!(ls && ls.side === sd && ((ls.whoId && String(r.id) === String(ls.whoId)) || (ls.who && _ghLastName(r.name) === ls.who))); };
     var nm = function (r, label) {
       var on = shot(r);
-      return '<span class="bks-nm' + (on ? ' shot' : '') + '"' + (on && E < .6 ? ' style="animation:bks-pop .6s ease-out both;animation-delay:-' + E.toFixed(2) + 's"' : '') + '>' + _gxPlayerLink(r.name, r.id, m.league, 'text-decoration:none;color:inherit', label) + '</span>';
+      return '<span class="bks-nm' + (on ? ' bks-shot' : '') + '"' + (on && E < .6 ? ' style="animation:bks-pop .6s ease-out both;animation-delay:-' + E.toFixed(2) + 's"' : '') + '>' + _gxPlayerLink(r.name, r.id, m.league, 'text-decoration:none;color:inherit', label) + '</span>';
     };
     want.push(S.top.id);
     S.rest.forEach(function (r) { want.push(r.id); });
@@ -567,7 +567,7 @@ function _bkxSpotHtml(m, st) {
     sub.push(T.reb + ' REB', T.ast + ' AST', T.pf + ' PF');
     var rows = S.rest.map(function (r) {
       var a = _bkxAvg(m, r.id);
-      return '<div class="bks-r">' + nm(r, _bkxShortName(r.name)) + '<b>' + _escapeHtml(r.pts) + '</b><span class="av">' + (a ? _escapeHtml(a) : '–') + '</span><span>' + _escapeHtml(r.reb) + '</span><span>' + _escapeHtml(r.ast) + '</span><span class="pf' + (r.pf >= cut ? ' hot' : '') + '">' + r.pf + '</span></div>';
+      return '<div class="bks-r">' + nm(r, _bkxShortName(r.name)) + '<b>' + _escapeHtml(r.pts) + '</b><span class="bks-av">' + (a ? _escapeHtml(a) : '–') + '</span><span>' + _escapeHtml(r.reb) + '</span><span>' + _escapeHtml(r.ast) + '</span><span class="bks-pf' + (r.pf >= cut ? ' bks-hot' : '') + '">' + r.pf + '</span></div>';
     }).join('');
     return '<div class="bks-t" style="--tb:' + bg + ';--ta:' + acc + ';--ti:' + ink + '">' +
       '<div class="bks-h"><div class="bks-bd"><span>' + _escapeHtml(String(t.short || t.name || t.abbr).toUpperCase()) + '</span><span>' + bits.join(' · ') + '</span></div>' +

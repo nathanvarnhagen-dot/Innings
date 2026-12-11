@@ -235,7 +235,9 @@
    scorer (points large, season average small), then the rest of the five
    on the floor. The last shooter's name sits a little larger.
    v7.117.1: under the floor, and a third smaller — every row has a fixed
-   height and its own line-height so nothing inherited can stretch it. ── */
+   height and its own line-height so nothing inherited can stretch it.
+   v7.117.2: every class is bks-prefixed — a bare .av picked up the
+   app's 38px avatar rule and pushed each row's contents out of its box. ── */
 .bks{display:flex;flex-direction:column;gap:6px;font-variant-numeric:tabular-nums;line-height:1}
 .bks *{line-height:1}
 .bks-t{border-radius:14px;overflow:hidden;background:color-mix(in srgb,var(--tb) 15%,#0F0B24);border:1px solid color-mix(in srgb,var(--ta) 42%,transparent)}
@@ -250,7 +252,7 @@
 .bks-n1{display:flex;align-items:center;gap:6px;min-width:0}
 .bks-n1 i{flex:none;font-style:normal;font-size:8.5px;font-weight:800;letter-spacing:.1em;padding:2px 4px;border-radius:4px;border:1px solid currentColor;opacity:.85}
 .bks-who .bks-nm{font-size:16px;font-weight:800;line-height:1.1}
-.bks-who .bks-nm.shot{font-size:18px}
+.bks-who .bks-nm.bks-shot{font-size:18px}
 .bks-sb{font-size:9.5px;font-weight:700;letter-spacing:.04em;opacity:.88;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bks-pts{flex:none;display:flex;align-items:baseline;gap:3px}
 .bks-pts b{font-family:'Barlow Condensed',-apple-system,'Helvetica Neue',sans-serif;font-size:34px;font-weight:800;line-height:.9}
@@ -261,10 +263,10 @@
 .bks-hd span:not(:first-child),.bks-r>*:not(.bks-nm){text-align:right}
 .bks-r{height:24px;font-size:13px;font-weight:700;color:#fff;border-top:1px solid rgba(255,255,255,.06)}
 .bks-r b{font-family:'Barlow Condensed',-apple-system,'Helvetica Neue',sans-serif;font-size:19px;font-weight:800;color:var(--ta)}
-.bks-r .av{font-size:10.5px;font-weight:600;color:rgba(255,255,255,.68)}
-.bks-r .pf{color:rgba(255,255,255,.6)}.bks-r .pf.hot{color:#FF9A6B;font-weight:900}
+.bks-r .bks-av{font-size:10.5px;font-weight:600;color:rgba(255,255,255,.68)}
+.bks-r .bks-pf{color:rgba(255,255,255,.6)}.bks-r .bks-pf.bks-hot{color:#FF9A6B;font-weight:900}
 .bks-nm{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transform-origin:left center}
 .bks-r .bks-nm{font-size:13px;font-weight:700;line-height:23px}
-.bks-r .bks-nm.shot{font-size:15px;font-weight:800}
+.bks-r .bks-nm.bks-shot{font-size:15px;font-weight:800}
 @keyframes bks-pop{0%{transform:scale(.86)}55%{transform:scale(1.07)}100%{transform:scale(1)}}
 @media (prefers-reduced-motion:reduce){.bks-nm{animation:none!important}}
