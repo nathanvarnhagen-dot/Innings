@@ -701,7 +701,16 @@ function _bkxOnFloor(m, side) {
   var live = all.some(function (x) { return x.r.on != null; });
   var pick = live ? all.filter(function (x) { return x.r.on === 1; }) : all.slice(0, 5);
   if (live && !pick.length) { live = false; pick = all.slice(0, 5); }
-  return { live: live, rows: pick.slice(0, 5).map(function (x) {
+  // v7.118.0: once the game is over, the table is the night's top five by
+  // points (rebounds + assists break a tie) — not whoever was in at the horn
+  var top = m.phase === 'final';
+  if (top) {
+    var num = function (x, i) { return i >= 0 ? (Number(x.r.cells[i]) || 0) : 0; };
+    all.forEach(function (x, i) { x.i = i; });
+    pick = all.slice().sort(function (a, b) { return num(b, b.pi) - num(a, a.pi) || (num(b, b.ri) + num(b, b.ai)) - (num(a, a.ri) + num(a, a.ai)) || a.i - b.i; });
+    live = false;
+  }
+  return { live: live, top: top, rows: pick.slice(0, 5).map(function (x) {
     var r = x.r, cell = function (i) { return i >= 0 && r.cells[i] != null && r.cells[i] !== '' ? String(r.cells[i]) : '0'; };
     return { name: r.name, id: r.id, pts: cell(x.pi), reb: cell(x.ri), ast: cell(x.ai), pf: r.pf != null ? String(r.pf) : '0' };
   }) };
@@ -726,7 +735,7 @@ function _bkxBoardHtml(m, noFloor) {
     var stat = function (k, x, pct) { return '<div class="bkb-s"><span>' + k + '</span><b>' + v(x, pct) + '</b></div>'; };
     var stats = '<div class="bkb-stats">' + stat('AST', o.ast) + stat('BLK', o.blk) + stat('OREB', o.oreb) + stat('TO', o.to) + stat('DREB', o.dreb) + stat('POT', o.pot) + stat('STL', o.stl) + stat('PITP', o.pitp) +
       stat('2P%', o.twoPct, 1) + stat('FG%', o.fgPct, 1) + stat('3P%', o.tpPct, 1) + stat('FT%', o.ftPct, 1) + '</div>';
-    return { floor: '<div class="bkb-blk" style="--tb:' + bg + ';--ta:' + acc + '">' + head + (rows || '<div class="bkb-none">Lineup not in yet</div>') + '</div>', stats: '<div class="bkb-box bkb-tm" style="--tb:' + bg + ';--ta:' + acc + '">' + stats + '</div>', live: of.live };
+    return { floor: '<div class="bkb-blk" style="--tb:' + bg + ';--ta:' + acc + '">' + head + (rows || '<div class="bkb-none">Lineup not in yet</div>') + '</div>', stats: '<div class="bkb-box bkb-tm" style="--tb:' + bg + ';--ta:' + acc + '">' + stats + '</div>', live: of.live, top: of.top };
   };
   var ta = teamBox(A, 'a', B.a), th = teamBox(H, 'h', B.h);
   var live = ta.live || th.live;
@@ -745,7 +754,7 @@ function _bkxBoardHtml(m, noFloor) {
   };
   return '<div class="bkb">' +
     // v7.117.0: the five on the floor moved up into the leader spotlight while it shows
-    (noFloor ? '' : hdr(live ? 'ON THE FLOOR' : 'STARTERS', pt + (m.clock && m.phase === 'live' ? ' \u00b7 <span class="bkx-gc">' + _escapeHtml(m.clock) + '</span>' : '') ) +
+    (noFloor ? '' : hdr(ta.top ? 'TOP PERFORMERS' : live ? 'ON THE FLOOR' : 'STARTERS', pt + (m.clock && m.phase === 'live' ? ' \u00b7 <span class="bkx-gc">' + _escapeHtml(m.clock) + '</span>' : '') ) +
     '<div class="bkb-fl"><div class="bkb-hd"><span></span><span>PTS</span><span>REB</span><span>AST</span><span>PF</span></div>' + ta.floor + th.floor + '</div>') +
     hdr('TEAM STATS') + '<div class="bkb-2">' + ta.stats + th.stats + '</div>' +
     hdr('FOUR FACTORS', 'PCT \u00b7 LEADER LIT') + '<div class="bkb-ffs">' + ff + '</div>' +
