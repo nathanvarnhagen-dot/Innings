@@ -473,6 +473,114 @@ function _bkxPanelHtml(m, st) {
   return '<div class="pap bkx-pap' + (still ? ' pap-still' : '') + '"><div class="pap-hd">' + lab + (bd || '<span class="pap-lg" style="color:' + acc + '">' + _escapeHtml(t ? t.abbr : '') + ' BALL</span>') + '</div>' + html + '</div>';
 }
 
+// ── v7.117.0: LEADER SPOTLIGHT — over the floor, who's winning the game for
+// each team at a glance. One card a team in its colors: the team's top
+// scorer tonight as a big row (points large, his season average in small
+// type, a BENCH tag when he's sitting), then the rest of the five on the floor (PTS · season AVG · REB ·
+// AST · PF, foul trouble lit). The card's top line carries what the team-
+// foul tiles did: fouls this period, what the next one means, timeouts.
+// Whoever took the last shot has his name set a little larger until the
+// next shot. Season averages come from /api/espn?mode=pavg, asked once a
+// player and kept for the visit.
+window._bkAvg = window._bkAvg || { v: {}, asked: {}, busy: false };
+function _bkxAvgAsk(m, ids) {
+  var A = window._bkAvg, lg = m.league, now = Date.now();
+  if (A.busy || !lg) return;
+  var need = ids.filter(function (id) { var k = lg + ':' + id; return id && (!A.asked[k] || (A.v[k] === undefined && now - A.asked[k] > 90000)); });
+  if (!need.length) return;
+  need = need.slice(0, 16).sort();
+  need.forEach(function (id) { A.asked[lg + ':' + id] = now; });
+  A.busy = true;
+  fetch('/api/espn?mode=pavg&league=' + encodeURIComponent(lg) + '&ids=' + need.join(','))
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (d) {
+      A.busy = false;
+      var got = (d && d.avg) || {}, any = false;
+      // a player ESPN has no line for is kept as null (not asked again); one it didn't answer for is asked again later
+      need.forEach(function (id) { if (Object.prototype.hasOwnProperty.call(got, id)) { A.v[lg + ':' + id] = got[id]; if (got[id] != null) any = true; } });
+      if (any && typeof _savRerender === 'function') _savRerender();
+    })
+    .catch(function () { A.busy = false; });
+}
+function _bkxAvg(m, id) { var v = window._bkAvg.v[m.league + ':' + id]; return v == null ? null : String(v); }
+// dark or white type, whichever reads on a team's color
+function _bkxInk(hex) {
+  var h = String(hex || '').replace('#', '');
+  if (h.length === 3) h = h.charAt(0) + h.charAt(0) + h.charAt(1) + h.charAt(1) + h.charAt(2) + h.charAt(2);
+  if (h.length !== 6) return '#FFFFFF';
+  var r = parseInt(h.substr(0, 2), 16), g = parseInt(h.substr(2, 2), 16), b = parseInt(h.substr(4, 2), 16);
+  return (0.299 * r + 0.587 * g + 0.114 * b) > 150 ? '#141033' : '#FFFFFF';
+}
+// one team: its top scorer tonight, and the five on the floor without him
+function _bkxSpotSide(m, side) {
+  var box = m.box && m.box[side === 'h' ? 'home' : 'away'];
+  if (!box) return null;
+  var all = [], seen = {};
+  (box.sections || []).forEach(function (sec) {
+    var pi = sec.cols.indexOf('PTS'), ri = sec.cols.indexOf('REB'), ai = sec.cols.indexOf('AST');
+    (sec.rows || []).forEach(function (r) {
+      var k = String(r.id || r.name);
+      if (r.dnp || seen[k]) return;
+      seen[k] = 1;
+      var cell = function (i) { return i >= 0 && r.cells[i] != null && r.cells[i] !== '' ? String(r.cells[i]) : '0'; };
+      all.push({ name: r.name, id: r.id, on: r.on, pts: cell(pi), reb: cell(ri), ast: cell(ai), pf: r.pf != null ? Number(r.pf) : 0, i: all.length });
+    });
+  });
+  if (!all.length) return null;
+  var live = all.some(function (x) { return x.on != null; });
+  var floor = live ? all.filter(function (x) { return x.on === 1; }) : all.slice(0, 5);
+  if (live && !floor.length) { live = false; floor = all.slice(0, 5); }
+  floor = floor.slice(0, 5);
+  var byPts = function (x, y) { return (Number(y.pts) || 0) - (Number(x.pts) || 0) || x.i - y.i; };
+  var top = all.slice().sort(byPts)[0];
+  return { top: top, topOn: floor.indexOf(top) !== -1, rest: floor.filter(function (x) { return x !== top; }).sort(byPts), live: live };
+}
+function _bkxSpotHtml(m, st) {
+  if (m.phase !== 'live' || !m.box) return '';
+  var c = m.court || {}, ls = c.lastShot || null, R = _bkR(m), OUT = R.out;
+  var cut = R.half ? (m.period === 1 ? 2 : OUT - 1) : Math.min(OUT - 1, (m.period || 1) + 1);
+  var E = st && st.shotAt ? (Date.now() - st.shotAt) / 1000 : 99;
+  var want = [];
+  var card = function (t, sd) {
+    var S = _bkxSpotSide(m, sd);
+    if (!S || !t) return '';
+    var bg = t.colors.bg, acc = t.colors.accent, ink = _bkxInk(bg);
+    var shot = function (r) { return !!(ls && ls.side === sd && ((ls.whoId && String(r.id) === String(ls.whoId)) || (ls.who && _ghLastName(r.name) === ls.who))); };
+    var nm = function (r, label) {
+      var on = shot(r);
+      return '<span class="bks-nm' + (on ? ' shot' : '') + '"' + (on && E < .6 ? ' style="animation:bks-pop .6s ease-out both;animation-delay:-' + E.toFixed(2) + 's"' : '') + '>' + _gxPlayerLink(r.name, r.id, m.league, 'text-decoration:none;color:inherit', label) + '</span>';
+    };
+    want.push(S.top.id);
+    S.rest.forEach(function (r) { want.push(r.id); });
+    // the top line: team fouls this period, what the next one means, timeouts
+    var bits = [];
+    if (c.fouls && c.foulsPeriod === m.period) {
+      var n = c.fouls[sd] || 0, FS = _bkFoulState(m, n), o = _bkxTeam(m, _bkxOther(sd));
+      bits.push('FOULS ' + n);
+      bits.push(FS.bonus ? '<em>' + _escapeHtml((o ? o.abbr : 'OPP') + (FS.double ? ' DBL BONUS' : ' BONUS')) + '</em>' : _escapeHtml(String(FS.msg).toUpperCase()));
+    }
+    var used = c.timeouts ? c.timeouts[sd] : null;
+    if (used != null) bits.push(m.league === 'nba' && m.period <= 4 ? Math.max(0, 7 - used) + ' TO LEFT' : 'TO USED ' + used);
+    var T = S.top, av = _bkxAvg(m, T.id);
+    var sub = [];
+    if (av) sub.push('AVG ' + av);
+    sub.push(T.reb + ' REB', T.ast + ' AST', T.pf + ' PF');
+    var rows = S.rest.map(function (r) {
+      var a = _bkxAvg(m, r.id);
+      return '<div class="bks-r">' + nm(r, _bkxShortName(r.name)) + '<b>' + _escapeHtml(r.pts) + '</b><span class="av">' + (a ? _escapeHtml(a) : '–') + '</span><span>' + _escapeHtml(r.reb) + '</span><span>' + _escapeHtml(r.ast) + '</span><span class="pf' + (r.pf >= cut ? ' hot' : '') + '">' + r.pf + '</span></div>';
+    }).join('');
+    return '<div class="bks-t" style="--tb:' + bg + ';--ta:' + acc + ';--ti:' + ink + '">' +
+      '<div class="bks-h"><div class="bks-bd"><span>' + _escapeHtml(String(t.short || t.name || t.abbr).toUpperCase()) + '</span><span>' + bits.join(' · ') + '</span></div>' +
+      '<div class="bks-ld"><div class="bks-who"><span class="bks-n1">' + nm(T, T.name) + (S.live && !S.topOn ? '<i>BENCH</i>' : '') + '</span><span class="bks-sb">' + _escapeHtml(sub.join(' · ')) + '</span></div>' +
+      '<div class="bks-pts"><b>' + _escapeHtml(T.pts) + '</b><small>PTS</small></div></div></div>' +
+      (rows ? '<div class="bks-rows"><div class="bks-hd"><span>' + (S.live ? 'ON THE FLOOR' : 'STARTERS') + '</span><span>PTS</span><span>AVG</span><span>REB</span><span>AST</span><span>PF</span></div>' + rows + '</div>' : '') + '</div>';
+  };
+  var html = card(m.away, 'a') + card(m.home, 'h');
+  if (!html) return '';
+  _bkxAvgAsk(m, want);
+  return '<div class="bks">' + html + '</div>';
+}
+
 // The strip: arena + panel (the run bar stays underneath, from the hero)
 function _bkxStripHtml(m, runHtml) {
   var st = _bkxTrack(m);
@@ -480,7 +588,11 @@ function _bkxStripHtml(m, runHtml) {
   // v7.66.0: team fouls + bonus over the floor, foul trouble under the panel
   // v7.84.0: a title-clinching final shows the champions card in place of the floor
   var champ = _bkxChampHtml(m, st);
-  return '<div class="gh-panel gh-strip bkx" style="display:flex;flex-direction:column;gap:10px">' + _bkxFoulsHtml(m) + (champ || _bkxCourtHtml(m, st)) + _bkxPanelHtml(m, st) + (runHtml || '') + _bkxTroubleHtml(m) + _bkxBoardHtml(m) + '</div>';
+  // v7.117.0: the leader spotlight leads the strip (it carries the team fouls
+  // and the five on the floor, so the tiles and the board's floor table
+  // only show when it can't — no box score yet)
+  var spot = _bkxSpotHtml(m, st);
+  return '<div class="gh-panel gh-strip bkx" style="display:flex;flex-direction:column;gap:10px">' + (spot || _bkxFoulsHtml(m)) + (champ || _bkxCourtHtml(m, st)) + _bkxPanelHtml(m, st) + (runHtml || '') + _bkxTroubleHtml(m) + _bkxBoardHtml(m, !!spot) + '</div>';
 }
 
 // ── v7.66.0: TEAM FOULS — this period's team fouls for each side as five
@@ -598,7 +710,7 @@ function _bkxShortName(full) {
   if (p.length < 2) return full || '';
   return p[0].charAt(0) + '. ' + _ghLastName(full);
 }
-function _bkxBoardHtml(m) {
+function _bkxBoardHtml(m, noFloor) {
   var B = m.board;
   if (!B || (m.phase !== 'live' && m.phase !== 'final')) return '';
   var A = m.away, H = m.home, c = m.court || {};
@@ -631,8 +743,9 @@ function _bkxBoardHtml(m) {
     return '<div class="bkb-ft" style="--tb:' + t.colors.bg + ';--ta:' + t.colors.accent + '"><span>TO USED <b>' + (tu != null ? tu : '\u2013') + '</b></span><span>FLS <b>' + (fl != null ? fl : '\u2013') + '</b>' + (fl != null ? (function () { var FS = _bkFoulState(m, fl); return FS.double ? '<em>DBL BONUS</em>' : FS.bonus || (!_bkR(m).half && fl >= 4) ? '<em>BONUS</em>' : ''; })() : '') + '</span></div>';
   };
   return '<div class="bkb">' +
-    hdr(live ? 'ON THE FLOOR' : 'STARTERS', pt + (m.clock && m.phase === 'live' ? ' \u00b7 <span class="bkx-gc">' + _escapeHtml(m.clock) + '</span>' : '')) +
-    '<div class="bkb-fl"><div class="bkb-hd"><span></span><span>PTS</span><span>REB</span><span>AST</span><span>PF</span></div>' + ta.floor + th.floor + '</div>' +
+    // v7.117.0: the five on the floor moved up into the leader spotlight while it shows
+    (noFloor ? '' : hdr(live ? 'ON THE FLOOR' : 'STARTERS', pt + (m.clock && m.phase === 'live' ? ' \u00b7 <span class="bkx-gc">' + _escapeHtml(m.clock) + '</span>' : '') ) +
+    '<div class="bkb-fl"><div class="bkb-hd"><span></span><span>PTS</span><span>REB</span><span>AST</span><span>PF</span></div>' + ta.floor + th.floor + '</div>') +
     hdr('TEAM STATS') + '<div class="bkb-2">' + ta.stats + th.stats + '</div>' +
     hdr('FOUR FACTORS', 'PCT \u00b7 LEADER LIT') + '<div class="bkb-ffs">' + ff + '</div>' +
     (m.phase === 'live' ? '<div class="bkb-2">' + foot(A, 'a') + foot(H, 'h') + '</div>' : '') + '</div>';

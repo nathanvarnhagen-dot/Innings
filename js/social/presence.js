@@ -166,6 +166,18 @@
   // Next bigger build: add an entry at the TOP of WHATS_NEW.
   var WHATS_NEW = [
     {
+      id: 'v7.117.0', at: '2026-12-10T20:15:00-08:00',
+      title: 'Who’s winning it, at a glance',
+      sub: 'The NBA Cheat Sheet now leads with the players.',
+      items: function () {
+        return [
+          { icon: 'trophy', title: 'Top scorer, up top', body: 'Each team gets a card in its colors: tonight’s top scorer big, with his season average in small print beside it.' },
+          { icon: 'bars', title: 'The five on the floor', body: 'Under him, everyone on the floor: points, season average, rebounds, assists and fouls. Foul trouble lights up, and team fouls and timeouts ride the top of each card.' },
+          { icon: 'history', title: 'Who just shot', body: 'The court still shows every shot. Whoever took the last one has his name set a little larger until the next.' }
+        ];
+      }
+    },
+    {
       id: 'v7.116.0', at: '2026-12-08T00:40:00-08:00',
       title: 'Every sport, its moment',
       sub: 'Tap a sport on Games and watch the top bar.',

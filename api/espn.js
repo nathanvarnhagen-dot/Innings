@@ -48,6 +48,8 @@ module.exports = async function handler(req, res) {
   if (mode === 'bio') { try { await _playerBio(req, res); } catch (e) { res.status(200).json({ error: 'Bio lookup failed' }); } return; }
   // A football player's stat lines for the player card (v7.33.0).
   if (mode === 'pstats') { try { await _playerStats(req, res); } catch (e) { res.status(200).json({ error: 'Stats lookup failed' }); } return; }
+  // Season scoring averages for a handful of basketball players at once (v7.117.0).
+  if (mode === 'pavg') { try { await _playerAvgBk(req, res); } catch (e) { res.status(200).json({ avg: {} }); } return; }
   // Where each league's season stands right now, all leagues at once (v7.40.0).
   if (mode === 'phases') { try { await _leaguePhases(req, res); } catch (e) { res.status(200).json({ leagues: {} }); } return; }
   const path = LEAGUE_PATHS[league];
@@ -2682,6 +2684,44 @@ function _bkSeasonVal(F, Y, loc) {
   rows.forEach(function (r) { var v = _plNum(r[names.indexOf(loc.name)]), n = _plNum(r[gi]); if (v != null && n) { t += v * n; g += n; } });
   return g ? _bkFmt(t / g, loc.name) : null;
 }
+// ── SEASON SCORING AVERAGES, SEVERAL PLAYERS AT ONCE (v7.117.0) ─────────
+// The live basketball Cheat Sheet prints each player's season points per
+// game in small type beside tonight's points. One call carries up to 16
+// ids (?mode=pavg&league=nba&ids=1,2,3); each is read from the same ESPN
+// season feed the player card uses (…/athletes/{id}/stats), this season
+// only. A player with no line this season comes back null.
+async function _playerAvgBk(req, res) {
+  const league = String(req.query.league || '').toLowerCase();
+  if (league !== 'nba' && league !== 'wnba' && league !== 'cbb') { res.status(400).json({ error: 'Averages are built for nba, wnba and cbb' }); return; }
+  const ids = String(req.query.ids || '').split(',').map(function (x) { return x.replace(/[^0-9]/g, ''); }).filter(Boolean).slice(0, 16);
+  const cur = _bkCurYear(league);
+  const one = async function (id) {
+    const raw = await _tpGetJson('https://site.web.api.espn.com/apis/common/v3/sports/' + LEAGUE_PATHS[league] + '/athletes/' + id + '/stats');
+    if (!raw || !Array.isArray(raw.categories)) return undefined; // ESPN didn't answer — not the same as "no line"
+    const F = { names: {}, years: {} };
+    raw.categories.forEach(function (cat) {
+      if (!cat || !cat.name || !Array.isArray(cat.names)) return;
+      F.names[cat.name] = cat.names;
+      (cat.statistics || []).forEach(function (row) {
+        const yr = row && row.season && Number(row.season.year);
+        if (!yr) return;
+        const Y = F.years[yr] || (F.years[yr] = { cats: {} });
+        (Y.cats[cat.name] || (Y.cats[cat.name] = [])).push(row.stats || []);
+      });
+    });
+    const loc = _bkFind(F, ['avgPoints']), Y = F.years[cur];
+    if (!loc || !Y) return null;
+    const v = _bkSeasonVal(F, Y, loc);
+    return _psHas(v) ? String(v).trim() : null;
+  };
+  const vals = await Promise.all(ids.map(one));
+  const avg = {}, missed = [];
+  ids.forEach(function (id, i) { if (vals[i] === undefined) missed.push(id); else avg[id] = vals[i]; });
+  // averages move once a game; a call ESPN half-answered is asked again sooner
+  res.setHeader('Cache-Control', missed.length ? 's-maxage=60' : 's-maxage=3600, stale-while-revalidate');
+  res.status(200).json({ league: league, season: cur, avg: avg, missed: missed });
+}
+
 async function _playerStatsBk(req, res, league) {
   let id = String(req.query.id || '').replace(/[^0-9]/g, '');
   const name = String(req.query.name || '').trim().slice(0, 80);
