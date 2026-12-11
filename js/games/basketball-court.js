@@ -473,7 +473,7 @@ function _bkxPanelHtml(m, st) {
   return '<div class="pap bkx-pap' + (still ? ' pap-still' : '') + '"><div class="pap-hd">' + lab + (bd || '<span class="pap-lg" style="color:' + acc + '">' + _escapeHtml(t ? t.abbr : '') + ' BALL</span>') + '</div>' + html + '</div>';
 }
 
-// ── v7.117.0: LEADER SPOTLIGHT — over the floor, who's winning the game for
+// ── v7.117.0: LEADER SPOTLIGHT — under the floor (v7.117.1), who's winning the game for
 // each team at a glance. One card a team in its colors: the team's top
 // scorer tonight as a big row (points large, his season average in small
 // type, a BENCH tag when he's sitting), then the rest of the five on the floor (PTS · season AVG · REB ·
@@ -588,11 +588,12 @@ function _bkxStripHtml(m, runHtml) {
   // v7.66.0: team fouls + bonus over the floor, foul trouble under the panel
   // v7.84.0: a title-clinching final shows the champions card in place of the floor
   var champ = _bkxChampHtml(m, st);
-  // v7.117.0: the leader spotlight leads the strip (it carries the team fouls
+  // v7.117.1: the floor is back on top, the leader spotlight right under it
+  // v7.117.0: the leader spotlight joins the strip (it carries the team fouls
   // and the five on the floor, so the tiles and the board's floor table
   // only show when it can't — no box score yet)
   var spot = _bkxSpotHtml(m, st);
-  return '<div class="gh-panel gh-strip bkx" style="display:flex;flex-direction:column;gap:10px">' + (spot || _bkxFoulsHtml(m)) + (champ || _bkxCourtHtml(m, st)) + _bkxPanelHtml(m, st) + (runHtml || '') + _bkxTroubleHtml(m) + _bkxBoardHtml(m, !!spot) + '</div>';
+  return '<div class="gh-panel gh-strip bkx" style="display:flex;flex-direction:column;gap:10px">' + (spot ? '' : _bkxFoulsHtml(m)) + (champ || _bkxCourtHtml(m, st)) + spot + _bkxPanelHtml(m, st) + (runHtml || '') + _bkxTroubleHtml(m) + _bkxBoardHtml(m, !!spot) + '</div>';
 }
 
 // ── v7.66.0: TEAM FOULS — this period's team fouls for each side as five

@@ -231,39 +231,40 @@
 @keyframes bkcFall{0%{opacity:.55;transform:translateY(-30px) rotate(0)}100%{opacity:.55;transform:translateY(370px) rotate(540deg)}}
 @media (prefers-reduced-motion: reduce){.bkc-ct>*,.bkc-ct .bkc-ball,.bkc-glow{animation:none;opacity:1}.bkc-cf{display:none}}
 
-/* ── v7.117.0: LEADER SPOTLIGHT over the floor — a card a team in its
-   colors: the top scorer big (points large, season average small), then
-   the rest of the five on the floor. The last shooter's name sits a
-   little larger. ── */
-.bks{display:flex;flex-direction:column;gap:8px;font-variant-numeric:tabular-nums}
-.bks-t{border-radius:16px;overflow:hidden;background:color-mix(in srgb,var(--tb) 15%,#0F0B24);border:1px solid color-mix(in srgb,var(--ta) 42%,transparent)}
+/* ── v7.117.0: LEADER SPOTLIGHT — a card a team in its colors: the top
+   scorer (points large, season average small), then the rest of the five
+   on the floor. The last shooter's name sits a little larger.
+   v7.117.1: under the floor, and a third smaller — every row has a fixed
+   height and its own line-height so nothing inherited can stretch it. ── */
+.bks{display:flex;flex-direction:column;gap:6px;font-variant-numeric:tabular-nums;line-height:1}
+.bks *{line-height:1}
+.bks-t{border-radius:14px;overflow:hidden;background:color-mix(in srgb,var(--tb) 15%,#0F0B24);border:1px solid color-mix(in srgb,var(--ta) 42%,transparent)}
 @supports not (color: color-mix(in srgb,#000,#fff)){.bks-t{background:#16122F;border-color:rgba(168,159,232,.3)}}
-.bks-h{background:var(--tb);color:var(--ti);padding:7px 12px 9px}
-.bks-bd{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:10px;font-weight:800;letter-spacing:.12em;opacity:.9}
+.bks-h{background:var(--tb);color:var(--ti);padding:5px 10px 6px}
+.bks-bd{display:flex;justify-content:space-between;align-items:center;gap:8px;height:12px;font-size:9px;font-weight:800;letter-spacing:.1em;opacity:.9}
 .bks-bd span{white-space:nowrap}
-.bks-bd span:last-child{letter-spacing:.06em;min-width:0;overflow:hidden;text-overflow:ellipsis}
-.bks-bd em{font-style:normal;padding:1px 5px;border-radius:4px;background:var(--ti);color:var(--tb)}
-.bks-ld{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:3px}
-.bks-who{display:flex;flex-direction:column;gap:1px;min-width:0}
-.bks-n1{display:flex;align-items:center;gap:7px;min-width:0}
-.bks-n1 i{flex:none;font-style:normal;font-size:9px;font-weight:800;letter-spacing:.1em;padding:2px 5px;border-radius:4px;border:1px solid currentColor;opacity:.85}
-.bks-who .bks-nm{font-size:19px;font-weight:800;line-height:1.15}
-.bks-who .bks-nm.shot{font-size:21.5px}
-.bks-sb{font-size:10px;font-weight:700;letter-spacing:.05em;opacity:.88;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.bks-pts{flex:none;display:flex;align-items:baseline;gap:4px}
-.bks-pts b{font-family:'Barlow Condensed',-apple-system,'Helvetica Neue',sans-serif;font-size:46px;font-weight:800;line-height:.9}
-.bks-pts small{font-size:10.5px;font-weight:800;letter-spacing:.1em;opacity:.85}
-.bks-rows{padding:5px 12px 7px}
-.bks-hd,.bks-r{display:grid;grid-template-columns:minmax(0,1fr) 40px 42px 34px 34px 28px;align-items:center}
-.bks-hd{font-size:9.5px;font-weight:800;letter-spacing:.12em;color:#9C95D0;padding:2px 0 3px}
+.bks-bd span:last-child{letter-spacing:.05em;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.bks-bd em{font-style:normal;padding:1px 4px;border-radius:4px;background:var(--ti);color:var(--tb)}
+.bks-ld{display:flex;align-items:center;justify-content:space-between;gap:10px;height:32px;margin-top:2px}
+.bks-who{display:flex;flex-direction:column;gap:3px;min-width:0}
+.bks-n1{display:flex;align-items:center;gap:6px;min-width:0}
+.bks-n1 i{flex:none;font-style:normal;font-size:8.5px;font-weight:800;letter-spacing:.1em;padding:2px 4px;border-radius:4px;border:1px solid currentColor;opacity:.85}
+.bks-who .bks-nm{font-size:16px;font-weight:800;line-height:1.1}
+.bks-who .bks-nm.shot{font-size:18px}
+.bks-sb{font-size:9.5px;font-weight:700;letter-spacing:.04em;opacity:.88;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bks-pts{flex:none;display:flex;align-items:baseline;gap:3px}
+.bks-pts b{font-family:'Barlow Condensed',-apple-system,'Helvetica Neue',sans-serif;font-size:34px;font-weight:800;line-height:.9}
+.bks-pts small{font-size:9.5px;font-weight:800;letter-spacing:.1em;opacity:.85}
+.bks-rows{padding:3px 10px 4px}
+.bks-hd,.bks-r{display:grid;grid-template-columns:minmax(0,1fr) 36px 40px 32px 32px 26px;align-items:center;overflow:hidden}
+.bks-hd{height:15px;font-size:9px;font-weight:800;letter-spacing:.12em;color:#9C95D0}
 .bks-hd span:not(:first-child),.bks-r>*:not(.bks-nm){text-align:right}
-.bks-r{min-height:27px;font-size:13.5px;font-weight:700;color:#fff;border-top:1px solid rgba(255,255,255,.06)}
-.bks-r b{font-family:'Barlow Condensed',-apple-system,'Helvetica Neue',sans-serif;font-size:23px;font-weight:800;line-height:1;color:var(--ta)}
-.bks-r .av{font-size:11px;font-weight:600;color:rgba(255,255,255,.68)}
+.bks-r{height:24px;font-size:13px;font-weight:700;color:#fff;border-top:1px solid rgba(255,255,255,.06)}
+.bks-r b{font-family:'Barlow Condensed',-apple-system,'Helvetica Neue',sans-serif;font-size:19px;font-weight:800;color:var(--ta)}
+.bks-r .av{font-size:10.5px;font-weight:600;color:rgba(255,255,255,.68)}
 .bks-r .pf{color:rgba(255,255,255,.6)}.bks-r .pf.hot{color:#FF9A6B;font-weight:900}
 .bks-nm{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transform-origin:left center}
-.bks-r .bks-nm{font-size:14px;font-weight:700}
-.bks-r .bks-nm.shot{font-size:16.5px;font-weight:800}
+.bks-r .bks-nm{font-size:13px;font-weight:700;line-height:23px}
+.bks-r .bks-nm.shot{font-size:15px;font-weight:800}
 @keyframes bks-pop{0%{transform:scale(.86)}55%{transform:scale(1.07)}100%{transform:scale(1)}}
 @media (prefers-reduced-motion:reduce){.bks-nm{animation:none!important}}
-@media (max-width:380px){.bks-hd,.bks-r{grid-template-columns:minmax(0,1fr) 36px 38px 30px 30px 26px}.bks-pts b{font-size:42px}}
