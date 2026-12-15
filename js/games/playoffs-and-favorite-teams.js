@@ -390,9 +390,21 @@ function openTeamPrefs(sport) {
       .catch(function (err) { console.error('Load team prefs error:', err); return { favorite: null, following: [] }; })
     : Promise.resolve({ favorite: null, following: [] });
 
+  // v7.123.0: the league's divisions and records ride along; a slow or missing
+  // answer never holds the screen (it waits 4s at most, and a late one redraws)
+  window._tpDiv = null; window._tpInfo = {}; window._tpConf = null; window._tpOpenAt = null;
+  var divDone = false, divLate = null;
+  var divFetch = fetch(_tpDivUrl(sport)).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+  var divPromise = Promise.race([divFetch, new Promise(function (res) { setTimeout(function () { res(null); }, 4000); })]);
+  divFetch.then(function (d) {
+    if (!d || window._tpSport !== sport) return;
+    if (!divDone) { divLate = d; return; }
+    if (!window._tpDiv && window._tpTeams.length) { _tpSetDivisions(d); if (window._tpDiv) _tpRenderList(); }
+  });
   Promise.all([
     fetch(_tpTeamsUrl(sport)).then(function (r) { return r.json(); }).catch(function () { return { teams: [] }; }),
-    prefsPromise
+    prefsPromise,
+    divPromise
   ]).then(function (results) {
     if (window._tpSport !== sport) return; // superseded by a later visit
     window._tpTeams = (results[0] && results[0].teams) || [];
@@ -403,6 +415,8 @@ function openTeamPrefs(sport) {
       if (listEl) listEl.innerHTML = '<div class="tpf-none">Couldn\'t load the team list right now.</div>';
       return;
     }
+    divDone = true;
+    try { _tpSetDivisions(results[2] || divLate); } catch (e) { console.error('[teams] divisions', e); window._tpDiv = null; }
     _tpRenderList();
   });
 }
@@ -419,45 +433,175 @@ function _tpState(name) {
   var p = window._tpPrefs || {};
   return { fav: p.favorite === name, fol: (p.following || []).indexOf(name) !== -1, rival: (p.rivals || []).indexOf(name) !== -1 };
 }
-function _tpRowHtml(t) {
-  var name = t.name, st = _tpState(name), mine = st.fav || st.fol, open = window._tpOpen === name;
-  var nm = _escapeHtml(name);
+// v7.123.0: the Teams screen, redrawn for every league. Your teams lead as
+// cards in their own colors (record, place in the division). Under them the
+// league the way it is really split — conference switch, then one glass card
+// per division, each team a bar in its colors with its rank and record.
+// Leagues with no divisions show their conferences; college shows one
+// conference at a time. + follows; tapping a bar or one of your cards opens
+// Favorite, Rival and Unfollow, as before. If the grouped table can't be had
+// the same bars come in one "All teams" card.
+var TPX_PLUS = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+var TPX_CHECK = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.500 4.500L19 7.500"/></svg>';
+var TPX_STAR = '<svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3l2.8 5.9 6.2.8-4.6 4.3 1.2 6.3L12 17.3 6.4 20.3l1.2-6.3L3 9.7l6.2-.8z"/></svg>';
+function _tpDivUrl(sport) {
+  if (sport === 'mlb') return '/api/mlb?mode=divisions';
+  return '/api/espn?league=' + encodeURIComponent(sport) + '&mode=divisions';
+}
+function _tpOrd(n) { n = Number(n) || 0; var v = n % 100, s = ['th', 'st', 'nd', 'rd']; return n + (s[(v - 20) % 10] || s[v] || s[0]); }
+function _tpNorm(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9]/g, ''); }
+// Ties the grouped table to the team list: a team keeps the name the list
+// gave it (that name is what's saved when you follow it).
+function _tpSetDivisions(d) {
+  var groups = (d && d.groups) || [];
+  window._tpDiv = null; window._tpInfo = {};
+  if (!groups.length) return;
+  var byId = {}, byName = {};
+  (window._tpTeams || []).forEach(function (t) { if (t.id != null) byId[String(t.id)] = t; byName[_tpNorm(t.name)] = t; });
+  var out = [], placed = {};
+  groups.forEach(function (g) {
+    var names = [];
+    (g.teams || []).forEach(function (x, i) {
+      var m = (x.id != null && byId[String(x.id)]) || byName[_tpNorm(x.name)];
+      if (m && x.id != null && _tpNorm(m.name) !== _tpNorm(x.name) && byName[_tpNorm(x.name)]) m = byName[_tpNorm(x.name)];
+      if (!m) { m = { id: x.id, name: x.name, abbr: x.abbr || null, color: null, alt: null }; window._tpTeams.push(m); byName[_tpNorm(m.name)] = m; }
+      if (placed[m.name]) return;
+      placed[m.name] = 1;
+      names.push(m.name);
+      window._tpInfo[m.name] = { rec: x.rec || '', rank: i + 1, seed: x.seed || null, loc: x.loc || null, nick: x.nick || null, group: g.name || '', conf: g.conf || null, confAbbr: g.confAbbr || null };
+    });
+    if (names.length) out.push({ conf: g.conf || null, confFull: g.confFull || g.conf || null, confAbbr: g.confAbbr || null, name: g.name || '', names: names });
+  });
+  if (!out.length) return;
+  var confs = [];
+  out.forEach(function (g) { if (g.conf && confs.indexOf(g.conf) === -1) confs.push(g.conf); });
+  // conference → divisions switches by conference; a long flat list (college) by group; two or three flat groups all show
+  var mode = confs.length >= 2 ? 'conf' : out.length > 3 ? 'group' : 'all';
+  window._tpDiv = { groups: out, mode: mode, confs: confs, recLabel: (d && d.recLabel) || 'W-L', rest: (window._tpTeams || []).filter(function (t) { return !placed[t.name]; }).map(function (t) { return t.name; }) };
+  if (mode !== 'all') {
+    var p = window._tpPrefs || {}, mine = [p.favorite].concat(p.following || []).filter(Boolean), pick = null;
+    for (var i = 0; i < mine.length && !pick; i++) { var inf = window._tpInfo[mine[i]]; if (inf) pick = mode === 'conf' ? inf.conf : inf.group; }
+    window._tpConf = pick || (mode === 'conf' ? confs[0] : out[0].name);
+  }
+}
+function _tpTeamByName(name) {
+  var ts = window._tpTeams || [];
+  for (var i = 0; i < ts.length; i++) if (ts[i].name === name) return ts[i];
+  return { name: name };
+}
+function _tpLook(t) {
   var look = null;
-  try { if (typeof _teamLook === 'function') look = _teamLook(window._tpSport, name, t.abbr, t.color, t.alt); } catch (e) {}
-  var abbr = (look && look.abbr) || t.abbr || String(name).replace(/[^A-Za-z ]/g, '').split(' ').map(function (w) { return w.charAt(0); }).join('').slice(0, 3).toUpperCase();
-  var disc = '<span class="tpf-d" style="background:' + ((look && look.bg) || '#3D3580') + ';color:' + ((look && look.fg) || '#fff') + '">' + _escapeHtml(abbr) + '</span>';
-  var sub = st.fav ? '<small class="fav">' + TPF_STAR + 'Favorite</small>' : st.rival ? '<small class="riv">Rival</small>' : '';
-  var pill = mine ? '<button class="tpf-pill on" data-team="' + nm + '" onclick="event.stopPropagation();tpfToggleOpen(this.dataset.team)" aria-expanded="' + open + '">' + TPF_CHECK + 'Following</button>'
-    : st.rival ? '<button class="tpf-pill riv" data-team="' + nm + '" onclick="event.stopPropagation();tpfToggleOpen(this.dataset.team)" aria-expanded="' + open + '">Rival</button>'
-    : '<button class="tpf-pill" data-team="' + nm + '" onclick="event.stopPropagation();tpfFollow(this.dataset.team)" aria-label="Follow the ' + nm + '">Follow</button>';
-  var more = open ? '<div class="tpf-more">' +
-      '<button class="tpf-chip' + (st.fav ? ' gold on' : ' gold') + '" data-team="' + nm + '" aria-pressed="' + st.fav + '" onclick="tpToggleFavorite(this.dataset.team)">' + TPF_STAR + (st.fav ? 'Favorite' : 'Make favorite') + '</button>' +
-      '<button class="tpf-chip' + (st.rival ? ' riv on' : '') + '" data-team="' + nm + '" aria-pressed="' + st.rival + '" onclick="tpToggleRival(this.dataset.team)">Rival</button>' +
-      (mine ? '<button class="tpf-chip quiet" data-team="' + nm + '" onclick="tpfUnfollow(this.dataset.team)">Unfollow</button>' : '') +
-    '</div>' : '';
-  return '<div class="tpf-row' + (open ? ' open' : '') + '"><div class="tpf-main" role="button" tabindex="0" data-team="' + nm + '" onclick="tpfToggleOpen(this.dataset.team)" aria-label="' + nm + ', more choices">' +
-    disc + '<span class="tx"><b>' + nm + '</b>' + sub + '</span>' + pill + '</div>' + more + '</div>';
+  try { if (typeof _teamLook === 'function') look = _teamLook(window._tpSport, t.name, t.abbr, t.color, t.alt); } catch (e) {}
+  var abbr = (look && look.abbr) || t.abbr || String(t.name).replace(/[^A-Za-z ]/g, '').split(' ').map(function (w) { return w.charAt(0); }).join('').slice(0, 3).toUpperCase();
+  return { abbr: abbr, bg: (look && look.bg) || '#3D3580', fg: (look && look.fg) || '#FFFFFF' };
+}
+function _tpConfShort(inf) {
+  if (!inf || !inf.conf) return '';
+  if (/^(East|West)ern$/i.test(inf.conf)) return inf.conf.replace(/ern$/i, '');
+  return inf.conf.length > 10 && inf.confAbbr ? inf.confAbbr : inf.conf;
+}
+function _tpMoreHtml(name, cls) {
+  var st = _tpState(name), mine = st.fav || st.fol, nm = _escapeHtml(name);
+  return '<div class="tpf-more ' + cls + '">' +
+    '<button class="tpf-chip' + (st.fav ? ' gold on' : ' gold') + '" data-team="' + nm + '" aria-pressed="' + st.fav + '" onclick="tpToggleFavorite(this.dataset.team)">' + TPF_STAR + (st.fav ? 'Favorite' : 'Make favorite') + '</button>' +
+    '<button class="tpf-chip' + (st.rival ? ' riv on' : '') + '" data-team="' + nm + '" aria-pressed="' + st.rival + '" onclick="tpToggleRival(this.dataset.team)">Rival</button>' +
+    (mine ? '<button class="tpf-chip quiet" data-team="' + nm + '" onclick="tpfUnfollow(this.dataset.team)">Unfollow</button>' : '') +
+  '</div>';
+}
+// One of your teams: a card in its colors
+function _tpYouHtml(name) {
+  var t = _tpTeamByName(name), L = _tpLook(t), st = _tpState(name), inf = (window._tpInfo || {})[name], nm = _escapeHtml(name);
+  var open = window._tpOpen === name && window._tpOpenAt === 'yours';
+  var place = inf ? _tpOrd(inf.rank) + ' ' + _escapeHtml(inf.group) + (inf.seed && inf.conf ? ' · ' + _tpOrd(inf.seed) + ' ' + _escapeHtml(_tpConfShort(inf)) : '') : '';
+  var tag = st.fav ? '<span class="tg">' + TPF_STAR + 'Favorite</span>' : st.rival ? '<span class="tg">Rival</span>' : '';
+  return '<div class="tpx-you' + (open ? ' open' : '') + '" style="background:' + L.bg + ';color:' + L.fg + '" role="button" tabindex="0" data-team="' + nm + '" onclick="tpfToggleOpen(this.dataset.team,\'yours\')" aria-expanded="' + open + '" aria-label="' + nm + ', more choices">' +
+    '<span class="hd"><b class="ab">' + _escapeHtml(L.abbr) + '</b>' + ((st.fav || st.fol) ? '<i class="ck" style="background:' + L.fg + ';color:' + L.bg + '">' + TPX_CHECK + '</i>' : '') + '</span>' +
+    '<span class="nm">' + _escapeHtml((inf && inf.nick) || name) + '</span>' +
+    (inf && inf.rec ? '<span class="rc' + (inf.rec.length > 5 ? ' long' : '') + '">' + _escapeHtml(inf.rec) + '</span>' : '') +
+    (place ? '<span class="st">' + place + '</span>' : '') + tag + '</div>';
+}
+// A team in a division card: its rank, then a bar in its colors
+function _tpBarHtml(name, rank) {
+  var t = _tpTeamByName(name), L = _tpLook(t), st = _tpState(name), mine = st.fav || st.fol, inf = (window._tpInfo || {})[name], nm = _escapeHtml(name);
+  var open = window._tpOpen === name && window._tpOpenAt !== 'yours';
+  var split = inf && inf.nick && inf.loc && inf.nick !== inf.loc;
+  var small = st.rival ? 'Rival' : split ? inf.loc : '';
+  var rec = (inf && inf.rec) || '';
+  var btn = mine
+    ? '<button class="tpx-btn on" style="background:' + L.fg + ';color:' + L.bg + '" data-team="' + nm + '" onclick="event.stopPropagation();tpfToggleOpen(this.dataset.team,\'list\')" aria-expanded="' + open + '" aria-label="Following the ' + nm + ', more choices">' + (st.fav ? TPX_STAR : TPX_CHECK) + '</button>'
+    : '<button class="tpx-btn" data-team="' + nm + '" onclick="event.stopPropagation();tpfFollow(this.dataset.team)" aria-label="Follow the ' + nm + '">' + TPX_PLUS + '</button>';
+  return '<div class="tpx-row">' + (rank ? '<span class="rk">' + rank + '</span>' : '') +
+    '<div class="tpx-bar" style="background:' + L.bg + ';color:' + L.fg + '" role="button" tabindex="0" data-team="' + nm + '" onclick="tpfToggleOpen(this.dataset.team,\'list\')" aria-label="' + nm + (rec ? ', ' + rec : '') + ', more choices">' +
+      '<b class="ab' + (String(L.abbr).length > 3 ? ' long' : '') + '">' + _escapeHtml(L.abbr) + '</b>' +
+      '<span class="tx">' + (small ? '<small>' + _escapeHtml(small) + '</small>' : '') + '<b>' + _escapeHtml(split ? inf.nick : name) + '</b></span>' +
+      (rec ? '<span class="rc' + (rec.length > 5 ? ' long' : '') + '">' + _escapeHtml(rec) + '</span>' : '') + btn +
+    '</div></div>' + (open ? _tpMoreHtml(name, 'tpx-more' + (rank ? '' : ' flat')) : '');
+}
+function _tpCardHtml(cap, title, names, ranked, recLabel) {
+  return '<section class="tpx-div"><div class="tpx-div-hd"><div>' + (cap ? '<small>' + _escapeHtml(cap) + '</small>' : '') + '<h3>' + _escapeHtml(title) + '</h3></div>' +
+    (recLabel ? '<span class="wl">' + _escapeHtml(recLabel) + '</span>' : '') + '</div>' +
+    names.map(function (n, i) { return _tpBarHtml(n, ranked ? i + 1 : 0); }).join('') + '</section>';
+}
+function _tpSegHtml(D) {
+  if (D.mode === 'all') return '';
+  var keys = D.mode === 'conf' ? D.confs : D.groups.map(function (g) { return g.name; });
+  var label = function (k) {
+    if (D.mode !== 'conf') return k;
+    var g = D.groups.filter(function (x) { return x.conf === k; })[0] || {};
+    return k.length > 10 && g.confAbbr ? g.confAbbr : k;
+  };
+  return '<div class="tpx-seg' + (keys.length > 2 ? ' many' : '') + '" role="tablist">' + keys.map(function (k) {
+    var on = k === window._tpConf;
+    return '<button role="tab" aria-selected="' + on + '" class="' + (on ? 'on' : '') + '" data-k="' + _escapeHtml(k) + '" onclick="tpfConf(this.dataset.k)">' + _escapeHtml(label(k)) + '</button>';
+  }).join('') + '</div>';
 }
 function _tpRenderList() {
   var listEl = document.getElementById('tp-list');
   if (!listEl) return;
   var query = ((document.getElementById('tp-search') || {}).value || '').trim().toLowerCase();
-  var teams = query ? window._tpTeams.filter(function (t) { return t.name.toLowerCase().indexOf(query) !== -1; }) : window._tpTeams;
-  if (!teams.length) { listEl.innerHTML = '<div class="tpf-none">No teams match “' + _escapeHtml(query) + '”.</div>'; return; }
-  var snap = window._tpSnap || window._tpPrefs || {};
-  var rank = function (t) { return snap.favorite === t.name ? 0 : (snap.following || []).indexOf(t.name) !== -1 ? 1 : (snap.rivals || []).indexOf(t.name) !== -1 ? 2 : 9; };
-  var mine = teams.filter(function (t) { return rank(t) < 9; }).sort(function (a, b) { return rank(a) - rank(b); });
-  var rest = teams.filter(function (t) { return rank(t) === 9; });
-  listEl.innerHTML =
-    (mine.length ? '<div class="tpf-cap">Yours</div>' + mine.map(_tpRowHtml).join('') : '') +
-    (rest.length ? '<div class="tpf-cap">' + (mine.length ? 'All teams' : 'Pick your teams') + '</div>' + rest.map(_tpRowHtml).join('') : '');
+  var D = window._tpDiv, P = window._tpPrefs || {};
+  var names = (window._tpTeams || []).map(function (t) { return t.name; });
+  if (query) {
+    var hits = names.filter(function (n) { return n.toLowerCase().indexOf(query) !== -1; });
+    listEl.innerHTML = hits.length ? _tpCardHtml('', hits.length === 1 ? '1 team' : hits.length + ' teams', hits.slice(0, 60), false, D ? D.recLabel : '')
+      : '<div class="tpf-none">No teams match “' + _escapeHtml(query) + '”.</div>';
+    return;
+  }
+  var mine = [];
+  [P.favorite].concat(P.following || [], P.rivals || []).forEach(function (n) { if (n && mine.indexOf(n) === -1 && names.indexOf(n) !== -1) mine.push(n); });
+  var html = mine.length ? '<div class="tpf-cap">Yours</div><div class="tpx-yours">' + mine.map(_tpYouHtml).join('') + '</div>' +
+    (window._tpOpen && window._tpOpenAt === 'yours' && mine.indexOf(window._tpOpen) !== -1 ? '<div class="tpx-you-more"><b>' + _escapeHtml(window._tpOpen) + '</b>' + _tpMoreHtml(window._tpOpen, 'tpx-more flat') + '</div>' : '')
+    : '<div class="tpf-cap">Pick your teams</div>';
+  if (D) {
+    var show = D.mode === 'conf' ? D.groups.filter(function (g) { return g.conf === window._tpConf; })
+      : D.mode === 'group' ? D.groups.filter(function (g) { return g.name === window._tpConf; }) : D.groups;
+    if (!show.length) show = D.groups.slice(0, 1);
+    html += _tpSegHtml(D) + show.map(function (g) {
+      var cap = g.confFull || '';
+      return _tpCardHtml(cap, g.name, g.names, true, D.recLabel);
+    }).join('');
+    if (D.rest.length) html += _tpCardHtml('', 'More teams', D.rest, false, '');
+  } else {
+    html += _tpCardHtml('', 'All teams', names, false, '');
+  }
+  listEl.innerHTML = html;
+  // a long conference bar (college) keeps the one you're on in view, without moving the page
+  var on = listEl.querySelector('.tpx-seg.many button.on');
+  if (on && on.parentNode) on.parentNode.scrollLeft = Math.max(0, on.offsetLeft - (on.parentNode.clientWidth - on.offsetWidth) / 2);
 }
-function tpfToggleOpen(teamName) {
-  window._tpOpen = window._tpOpen === teamName ? null : teamName;
+function tpfConf(k) {
+  window._tpConf = k; window._tpOpen = null;
+  _tpRenderList();
+}
+function tpfToggleOpen(teamName, at) {
+  at = at || 'list';
+  var same = window._tpOpen === teamName && (window._tpOpenAt || 'list') === at;
+  window._tpOpen = same ? null : teamName;
+  window._tpOpenAt = at;
   _tpRenderList();
 }
 function tpfFollow(teamName) {
-  window._tpOpen = teamName; // the row opens with Favorite and Rival once you follow
+  window._tpOpen = teamName; window._tpOpenAt = 'list'; // the bar opens with Favorite and Rival once you follow
   if (window._tpPrefs.following.indexOf(teamName) === -1) { tpToggleFollow(teamName); return; }
   _tpRenderList();
 }

@@ -457,6 +457,21 @@ async function _liveHandler(req, res) {
       return;
     }
 
+    // v7.123.0: the Teams screen — the six divisions, each team with its
+    // record. Before a season has a game in it, last season's final table.
+    if (mode === 'divisions') {
+      const y = Number(req.query.season) || new Date().getFullYear();
+      let groups = await _mlbDivGroups(y);
+      if (!req.query.season && !groups.some(function (g) { return g.played; })) {
+        const prev = await _mlbDivGroups(y - 1);
+        if (prev.length) groups = prev;
+      }
+      groups.forEach(function (g) { delete g.played; });
+      res.setHeader('Cache-Control', groups.length ? 's-maxage=300, stale-while-revalidate=900' : 's-maxage=60');
+      res.status(200).json({ groups: groups, recLabel: 'W-L' });
+      return;
+    }
+
     if (mode === 'teams') {
       const url = 'https://statsapi.mlb.com/api/v1/teams?sportId=1';
       const r = await fetch(url);
@@ -1982,6 +1997,29 @@ function _pregameRowFromFeed(obj) {
 // division names come back oddly formatted, that's the one part of
 // this endpoint's shape that's assumed rather than confirmed.
 function _winPct(t) { return (t.w + t.l) > 0 ? t.w / (t.w + t.l) : 0; }
+
+// v7.123.0: MLB's six divisions for the Teams screen (see mode=divisions)
+var _MLB_DIVS = { 201: ['AL', 'American League', 'AL East', 0], 202: ['AL', 'American League', 'AL Central', 1], 200: ['AL', 'American League', 'AL West', 2], 204: ['NL', 'National League', 'NL East', 3], 205: ['NL', 'National League', 'NL Central', 4], 203: ['NL', 'National League', 'NL West', 5] };
+async function _mlbDivGroups(season) {
+  var data = await _tpGetJson('https://statsapi.mlb.com/api/v1/standings?leagueId=103,104&season=' + encodeURIComponent(season) + '&standingsTypes=regularSeason&hydrate=team');
+  var out = [];
+  ((data && data.records) || []).forEach(function (rec) {
+    var d = _MLB_DIVS[rec.division && rec.division.id];
+    if (!d) return;
+    var played = false;
+    var teams = (rec.teamRecords || []).map(function (tr) {
+      var t = tr.team || {}, w = tr.wins || 0, l = tr.losses || 0;
+      if (w + l > 0) played = true;
+      return { id: t.id != null ? String(t.id) : null, name: t.name || '', loc: t.franchiseName || t.locationName || null, nick: t.clubName || t.teamName || null, abbr: t.abbreviation || null, rec: w + '-' + l, seed: null, _w: w, _l: l };
+    }).filter(function (t) { return t.name; });
+    teams.sort(function (a, b) { return _winPct({ w: b._w, l: b._l }) - _winPct({ w: a._w, l: a._l }) || (b._w - a._w); });
+    teams.forEach(function (t) { delete t._w; delete t._l; });
+    out.push({ conf: d[1].replace(' League', ''), confFull: d[1], confAbbr: d[0], name: d[2], abbr: null, teams: teams, played: played, _o: d[3] });
+  });
+  out.sort(function (a, b) { return a._o - b._o; });
+  out.forEach(function (g) { delete g._o; });
+  return out;
+}
 
 function summarizeStandings(data) {
   var divisions = [];

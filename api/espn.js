@@ -199,6 +199,29 @@ module.exports = async function handler(req, res) {
       return;
     }
     // v7.90.0: the NBA's two conference tables and its six divisions
+    // v7.123.0: the Teams screen — every league's teams grouped the way the
+    // league groups them (conference → division, or just conferences), each
+    // with its record. Leagues ESPN can't group come back as { groups: [] } and
+    // the screen falls back to one list.
+    if (mode === 'divisions') {
+      const q = req.query.season ? '&season=' + encodeURIComponent(req.query.season) : '';
+      const data = await _tpGetJson('https://site.web.api.espn.com/apis/v2/sports/' + path + '/standings?level=3' + q);
+      if (data && league === 'nfl' && !q) {
+        try {
+          if (_nflStandingsAllZero(data)) {
+            const now = new Date(), yr = now.getUTCMonth() < 6 ? now.getUTCFullYear() - 1 : now.getUTCFullYear();
+            const recs = await _nflRecordsFromScoreboards(path, yr);
+            if (recs) _nflApplyRecords(data, recs);
+          }
+        } catch (e) { /* keep what ESPN sent */ }
+      }
+      let groups = [];
+      try { groups = data ? summarizeDivisions(data, league) : []; } catch (e) { groups = []; }
+      const soccer = path.indexOf('soccer/') === 0;
+      res.setHeader('Cache-Control', groups.length ? 's-maxage=300, stale-while-revalidate=900' : 's-maxage=60');
+      res.status(200).json({ groups: groups, recLabel: league === 'nhl' ? 'W-L-OTL' : soccer ? 'W-L-T' : 'W-L' });
+      return;
+    }
     if (mode === 'standings' && league === 'nba') {
       const q = req.query.season ? '&season=' + encodeURIComponent(req.query.season) : '';
       const data = await _tpGetJson('https://site.web.api.espn.com/apis/v2/sports/' + path + '/standings?level=3' + q);
@@ -1064,6 +1087,53 @@ function _nbaPct(t) { return t.w + t.l > 0 ? t.w / (t.w + t.l) : 0.5; }
 function _nbaOrder(a, b) {
   return (_nbaPct(b) - _nbaPct(a)) || (b.w - a.w) || ((a.seed || 99) - (b.seed || 99)) || String(a.name).localeCompare(String(b.name));
 }
+// ── EVERY LEAGUE'S GROUPS (v7.123.0, the Teams screen) ──
+// Walks ESPN's standings tree to its leaves. A leaf under a conference is a
+// division ({ conf: 'Western', name: 'Pacific' }); a conference with nothing
+// under it is its own group ({ conf: null, name: 'Eastern' }). College
+// conferences are kept whole even where ESPN splits one in two.
+function _divRecord(e) {
+  var w = _nflStatValue(e, 'wins'), l = _nflStatValue(e, 'losses'), t = _nflStatValue(e, 'ties');
+  if (!(w + l + t)) {
+    var st = (e.stats || []).filter(function (x) { return x && (x.name === 'overall' || x.type === 'total') && /^\d+-\d+(-\d+)?$/.test(String(x.summary || x.displayValue || '')); })[0];
+    if (st) { var p = String(st.summary || st.displayValue).split('-').map(Number); w = p[0] || 0; l = p[1] || 0; t = p[2] || 0; }
+  }
+  return { w: w, l: l, t: t };
+}
+function summarizeDivisions(data, league) {
+  var college = league === 'cfb' || league === 'cbb', hockey = league === 'nhl', soccer = league === 'mls' || league === 'nwsl';
+  var out = [];
+  var clean = function (s) { return String(s || '').replace(/\s+(Division|Conference)$/i, '').trim(); };
+  var entries = function (node) {
+    var es = ((node.standings && node.standings.entries) || []).slice();
+    if (college) (node.children || []).forEach(function (c) { es = es.concat(entries(c)); });
+    return es;
+  };
+  var team = function (e) {
+    var t = e.team || {}, r = _divRecord(e), otl = _nflStatValue(e, 'otLosses'), seed = _nflStatValue(e, 'playoffSeed');
+    var played = r.w + r.l + r.t + (hockey ? otl : 0);
+    return { id: t.id != null ? String(t.id) : null, name: t.displayName || t.name || '', loc: t.location || null, nick: t.name || null, abbr: t.abbreviation || null,
+      rec: hockey ? r.w + '-' + r.l + '-' + otl : (soccer || r.t > 0) ? r.w + '-' + r.l + '-' + r.t : r.w + '-' + r.l,
+      seed: seed > 0 ? seed : null,
+      _pts: (hockey || soccer) ? _nflStatValue(e, 'points') : 0, _pct: played ? (r.w + r.t / 2) / played : 0, _w: r.w };
+  };
+  var order = function (a, b) { return (b._pts - a._pts) || (b._pct - a._pct) || (b._w - a._w) || (a.name < b.name ? -1 : 1); };
+  var leaf = function (node, parent, root) {
+    var seen = {}, teams = entries(node).map(team).filter(function (t) { if (!t.name || seen[t.id || t.name]) return false; seen[t.id || t.name] = 1; return true; }).sort(order);
+    if (!teams.length) return;
+    teams.forEach(function (t) { delete t._pts; delete t._pct; delete t._w; });
+    out.push({ conf: parent ? clean(parent.name || parent.abbreviation) : null, confFull: parent ? String(parent.name || parent.abbreviation || '') : null, confAbbr: parent ? (parent.abbreviation || null) : null,
+      name: root ? 'League table' : clean(node.name || node.abbreviation), abbr: root ? null : (node.abbreviation || null), teams: teams });
+  };
+  var walk = function (node, parent, depth) {
+    var kids = node.children || [];
+    if (!kids.length || (college && depth >= 1)) { leaf(node, parent, depth === 0); return; }
+    kids.forEach(function (k) { walk(k, depth >= 1 ? node : null, depth + 1); });
+  };
+  walk(data, null, 0);
+  return out;
+}
+
 function summarizeNbaStandings(data) {
   var out = { season: null, east: [], west: [], divisions: [] };
   var team = function (e, div) {

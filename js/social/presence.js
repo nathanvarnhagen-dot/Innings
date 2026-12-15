@@ -166,6 +166,18 @@
   // Next bigger build: add an entry at the TOP of WHATS_NEW.
   var WHATS_NEW = [
     {
+      id: 'v7.123.0', at: '2026-12-15T15:20:00-08:00',
+      title: 'Teams, by division',
+      sub: 'The Teams screen in every sport, in team colors with records.',
+      items: function () {
+        return [
+          { icon: 'trophy', title: 'Your teams, up top', body: 'Each one is a card in its colors with its record and where it sits in its division. Tap a card for Favorite, Rival and Unfollow.' },
+          { icon: 'bars', title: 'Every division, in order', body: 'Switch conferences, then read each division top to bottom: rank, team, record. Leagues without divisions show their conferences, and college shows one conference at a time.' },
+          { icon: 'palette', title: 'A bar for every team', body: 'Every team is a bar in its own colors. Tap + to follow; the check or star means it’s yours.' }
+        ];
+      }
+    },
+    {
       id: 'v7.122.0', at: '2026-12-15T15:00:00-08:00',
       title: 'The marquee',
       sub: 'Multi view now has the day’s big games up before anything starts.',

@@ -39,3 +39,50 @@
 .tpf-chip.quiet{border-color:transparent;background:none;color:rgba(244,242,255,.66);padding:0 8px}
 @media (prefers-reduced-motion:reduce){.tpf-more{animation:none}}
 @media (orientation:landscape){html.is-tablet #screen-team-prefs .tpf-top,html.is-tablet #screen-team-prefs .tpf-search,html.is-tablet #tp-list{max-width:640px;width:100%;margin-left:auto;margin-right:auto;box-sizing:border-box}}
+
+/* ══ TEAMS, BY DIVISION (v7.123.0) ════════════════════════════════════════
+   Your teams as cards in their colors; then the league in glass cards, one
+   per division, every team a bar in its colors with its rank and record.
+   Markup: _tpRenderList (js/games/playoffs-and-favorite-teams.js). */
+#screen-team-prefs .tpf-scroll{padding-left:16px;padding-right:16px}
+.tpx-yours{display:flex;flex-wrap:wrap;gap:12px}
+.tpx-you{flex:1 1 150px;min-width:0;box-sizing:border-box;border-radius:24px;padding:16px;display:flex;flex-direction:column;gap:2px;cursor:pointer;box-shadow:0 14px 30px rgba(0,0,0,.45),inset 0 0 0 1px rgba(255,255,255,.14);-webkit-tap-highlight-color:transparent;transition:transform .15s ease}
+.tpx-you:active{transform:scale(.98)}
+.tpx-you.open{box-shadow:0 14px 30px rgba(0,0,0,.45),0 0 0 2px #09061A,0 0 0 4px #F4F2FF}
+.tpx-you .hd{display:flex;align-items:center;justify-content:space-between;min-height:30px}
+.tpx-you .ab{font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:30px;line-height:1}
+.tpx-you .ck{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.tpx-you .ck svg{width:15px;height:15px}
+.tpx-you .nm{font-size:15px;font-weight:600;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tpx-you .rc{font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:46px;line-height:1;white-space:nowrap}
+.tpx-you .rc.long{font-size:34px;line-height:1.2}
+.tpx-you .st{font-size:12px;font-weight:600;margin-top:4px}
+.tpx-you .tg{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:700;margin-top:6px}
+.tpx-you-more{margin-top:10px;padding:12px 14px;border-radius:20px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.07);animation:tpfIn .28s cubic-bezier(.22,1,.36,1)}
+.tpx-you-more>b{display:block;font-size:14px;font-weight:700;margin-bottom:10px}
+.tpx-seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:4px;margin-top:20px;border-radius:26px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08)}
+.tpx-seg button{height:44px;border-radius:22px;border:0;background:transparent;color:rgba(244,242,255,.72);font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:16px;letter-spacing:.1em;text-transform:uppercase;cursor:pointer;white-space:nowrap;-webkit-tap-highlight-color:transparent}
+.tpx-seg button.on{background:#F4F2FF;color:#0B0718}
+.tpx-seg.many{display:flex;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;overscroll-behavior-x:contain}
+.tpx-seg.many::-webkit-scrollbar{display:none}
+.tpx-seg.many button{flex:0 0 auto;padding:0 18px}
+.tpx-div{margin-top:20px;border-radius:26px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.09);box-shadow:inset 0 1px 0 rgba(255,255,255,.06);padding:16px 12px 12px;display:flex;flex-direction:column;gap:8px}
+.tpx-div-hd{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;padding:0 6px 6px}
+.tpx-div-hd small{display:block;font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:rgba(244,242,255,.66)}
+.tpx-div-hd h3{margin:0;font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:30px;letter-spacing:.05em;line-height:1.05;text-transform:uppercase;color:#F4F2FF}
+.tpx-div-hd .wl{font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:13px;letter-spacing:.12em;color:rgba(244,242,255,.66);margin-right:56px;flex-shrink:0}
+.tpx-row{display:flex;align-items:center;gap:8px}
+.tpx-row .rk{width:14px;flex-shrink:0;text-align:center;font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:17px;color:rgba(244,242,255,.74)}
+.tpx-bar{flex:1;min-width:0;display:flex;align-items:center;gap:10px;height:60px;box-sizing:border-box;border-radius:18px;padding:0 8px 0 14px;cursor:pointer;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);-webkit-tap-highlight-color:transparent}
+.tpx-bar .ab{min-width:42px;flex-shrink:0;white-space:nowrap;font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:24px;line-height:1}
+.tpx-bar .ab.long{min-width:50px;font-size:19px}
+.tpx-bar .tx{flex:1;min-width:0}
+.tpx-bar .tx small{display:block;font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:12px;letter-spacing:.1em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tpx-bar .tx b{display:block;font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tpx-bar .rc{font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:28px;line-height:1;flex-shrink:0}
+.tpx-bar .rc.long{font-size:21px}
+.tpx-btn{width:44px;height:44px;flex-shrink:0;border-radius:50%;border:0;padding:0;background:rgba(0,0,0,.22);color:inherit;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:transform .15s ease}
+.tpx-btn:active{transform:scale(.92)}
+.tpf-more.tpx-more{padding:2px 0 6px 22px}
+.tpf-more.tpx-more.flat{padding-left:0}
+@media (prefers-reduced-motion:reduce){.tpx-you-more{animation:none}.tpx-you,.tpx-btn{transition:none}}
