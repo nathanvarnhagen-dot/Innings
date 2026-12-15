@@ -171,3 +171,57 @@ html.stk-on #gl-hero,html.stk-on #gl-live,html.stk-on #gl-gamescta,html.stk-on #
 #stk-phd .cnt{font-size:12px;font-weight:600;color:rgba(244,242,255,.45)}
 .stk-gb{height:32px;display:flex;align-items:center;gap:6px;padding:0 12px;border-radius:16px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.07);font-family:inherit;font-size:13px;font-weight:600;color:rgba(244,242,255,.88);cursor:pointer;-webkit-tap-highlight-color:transparent}
 .stk-gb svg{width:14px;height:14px;opacity:.85}
+
+/* ══ v7.120.0: Home, tied together — the day up top, one glass bar (your
+   teams, Multi view, the sports, Add), Tonight | This week over the pile,
+   everything in the top card's team color, the line score on the card ══ */
+html.stk-on #screen-home .gl-top{padding-top:calc(env(safe-area-inset-top,20px) + 12px);padding-bottom:12px;align-items:flex-start}
+html.stk-on #screen-home .gl-hd{display:flex;flex-direction:column}
+html.stk-on #screen-home .gl-hd b{order:1;font-size:28px;letter-spacing:-.7px;line-height:1.15}
+html.stk-on #screen-home .gl-hd b i{font-style:normal;font-size:14px;font-weight:600;letter-spacing:0;color:rgba(244,242,255,.6);margin-left:8px}
+html.stk-on #screen-home .gl-hd small{order:2;margin:5px 0 0;font-size:13.5px;line-height:17px;color:rgba(244,242,255,.76);white-space:normal;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;min-height:17px}
+.stk-v2 #stk-rail.stk-bar{display:flex;align-items:flex-start;gap:2px;margin:0 0 12px;padding:12px 12px 10px;border-radius:36px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;
+  background-color:rgba(var(--stk-t,46,38,104),.62);background-image:linear-gradient(180deg,rgba(255,255,255,.1),rgba(0,0,0,.16));border:1px solid rgba(var(--stk-tl,168,159,232),.42);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 12px 32px rgba(0,0,0,.4);transition:background-color .5s ease,border-color .5s ease}
+.stk-v2 #stk-rail.stk-bar:empty{display:none}
+.stk-bar::-webkit-scrollbar{display:none}
+.stk-bt,.stk-bs{position:relative;flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:7px;border:0;background:none;padding:0;font-family:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.stk-bt{width:62px;color:#F4F2FF}
+.stk-bt .stk-d{width:46px;height:46px;font-size:15px;transition:box-shadow .25s ease,transform .3s cubic-bezier(.22,1,.36,1)}
+.stk-bt.on .stk-d{box-shadow:0 0 0 2px rgba(0,0,0,.35),0 0 0 4px #F3F1FF;transform:scale(1.04)}
+.stk-bt .rs{font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:12px;line-height:14px;letter-spacing:.04em;color:rgba(244,242,255,.74);white-space:nowrap}
+.stk-bt .rs.w{color:#F2C869}
+.stk-bt .rs.live{color:#FF8D9B}
+.stk-bar .dv{flex:0 0 1px;height:46px;margin:0 6px;background:linear-gradient(180deg,rgba(243,241,255,0),rgba(243,241,255,.34),rgba(243,241,255,0))}
+.stk-bs{width:54px;color:#B9B3E0}
+.stk-bs .em{width:46px;height:46px;border-radius:50%;display:flex;align-items:center;justify-content:center;box-sizing:border-box;font-size:23px;line-height:1;background:rgba(255,255,255,.06);border:1px solid rgba(168,159,232,.25);color:#D9D5F5;transition:background .25s ease,box-shadow .25s ease,transform .3s cubic-bezier(.22,1,.36,1)}
+.stk-bs .em .emo{font-size:23px;line-height:1}
+.stk-bs .nm{font-size:10px;line-height:14px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;white-space:nowrap}
+.stk-bs.on{color:#fff}
+.stk-bs.on .em{background:rgba(168,159,232,.3);border:2px solid #F3F1FF;box-shadow:0 0 0 3px rgba(168,159,232,.3);transform:scale(1.04)}
+.stk-bs .lv{position:absolute;top:-2px;right:0;min-width:18px;height:18px;padding:0 4px;box-sizing:border-box;border-radius:9px;background:#E8334F;color:#fff;font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.stk-bs.add .em{border-style:dashed;background:none}
+.stk-v2 #stk-phd{min-height:40px;margin:0 0 10px}
+.stk-tg{display:inline-flex;padding:3px;border-radius:21px;background-color:rgba(var(--stk-t,13,10,34),.62);background-image:linear-gradient(180deg,rgba(255,255,255,.1),rgba(0,0,0,.16));border:1px solid rgba(var(--stk-tl,255,255,255),.3);transition:background-color .5s ease,border-color .5s ease}
+.stk-tg button{height:34px;padding:0 13px;border:0;border-radius:17px;background:none;font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:rgba(244,242,255,.76);display:flex;align-items:center;gap:5px;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background .25s ease,color .25s ease}
+.stk-tg button.on{background:#F4F2FF;color:#1A1640}
+.stk-tg button svg{transition:transform .25s cubic-bezier(.22,1,.36,1)}
+.stk-tg button.open svg{transform:rotate(180deg)}
+.stk-v2 .stk-gb{background-color:rgba(var(--stk-t,13,10,34),.62);background-image:linear-gradient(180deg,rgba(255,255,255,.1),rgba(0,0,0,.16));border-color:rgba(var(--stk-tl,255,255,255),.3);transition:background-color .5s ease,border-color .5s ease}
+.stk-v2 #stk-head{display:block;height:0;margin:0}
+.stk-v2 .stk-pop{top:0}
+.stk-v2 .stk-full{height:auto;bottom:20px}
+.stk-ls{display:flex;flex-direction:column;gap:3px;padding:9px 12px;border-radius:16px;background:rgba(0,0,0,.24)}
+.stk-ls .r{display:flex;align-items:center;font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:16px;line-height:20px;font-variant-numeric:tabular-nums;color:rgba(255,255,255,.86)}
+.stk-ls .r.hd{font-size:11px;letter-spacing:.08em;line-height:14px;color:rgba(255,255,255,.6)}
+.stk-ls .t{width:48px;font-size:13px;letter-spacing:.08em;flex-shrink:0}
+.stk-ls .c{flex:1;text-align:center;min-width:0}
+.stk-ls .tot{width:40px;text-align:right;flex-shrink:0;color:#fff}
+.stk-ls .r.hd .tot{color:rgba(255,255,255,.6)}
+@keyframes stkInR{from{opacity:0;transform:translateX(90px)}}
+@keyframes stkInL{from{opacity:0;transform:translateX(-90px)}}
+#stk-deck.in-r,#stk-deck.in-l{overflow-x:clip}
+#stk-deck.in-r .stk-card{animation:stkInR .38s cubic-bezier(.22,1,.36,1) both}
+#stk-deck.in-l .stk-card{animation:stkInL .38s cubic-bezier(.22,1,.36,1) both}
+#stk-deck.in-r .stk-card.front,#stk-deck.in-l .stk-card.front{animation-duration:.44s;animation-delay:.07s}
+@media (prefers-reduced-motion:reduce){#stk-deck.in-r .stk-card,#stk-deck.in-l .stk-card{animation:none}}

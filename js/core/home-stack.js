@@ -22,6 +22,22 @@
 // Turning it off: Profile › Home › Tiles (saved on this device), or open the
 // app with ?home=tiles. ?home=stack turns it back on.
 
+// v7.120.0 — Home, tied together:
+//   · the top reads the day ("Monday Dec 14") and one line on your teams,
+//     in place of the greeting.
+//   · the rail is one glass bar: your teams playing first (badge + score,
+//     result or start time; tap one and its card comes to the front), then
+//     Multi view, each sport playing, and Add at the very end. "Yours" and
+//     "All" are gone as tiles: tap a team for yours, tap the sport you're
+//     on again to go back. With none of your teams playing the pile is
+//     still every game, as before.
+//   · Tonight ⌄ | This week sits on the line over the pile. This week is
+//     your teams' games for the next seven days.
+//   · the bar, the switch and Guide take the top card's team color.
+//   · the top card carries the line score once a game has one.
+//   · cards slide in from the side you tapped toward.
+//   · the "Add a team" strip no longer rides the top of the pile.
+
 (function () {
   if (!window.INNINGS_GLASS) return;
   var KEY = 'innings_home';
@@ -55,14 +71,14 @@
   if (!bento) return;
   document.documentElement.classList.add('stk-on');
   var wrap = document.createElement('div');
-  wrap.className = 'gl-c2'; wrap.id = 'stk-wrap';
-  wrap.innerHTML = '<div id="stk-head"></div><div id="stk-rail" role="group" aria-label="Which games"></div><div id="stk-phd"></div><div id="stk-deck"></div><div id="stk-rows"></div>';
+  wrap.className = 'gl-c2 stk-v2'; wrap.id = 'stk-wrap';
+  wrap.innerHTML = '<div id="stk-rail" class="stk-bar" role="group" aria-label="Your teams and the sports playing"></div><div id="stk-phd"></div><div id="stk-head"></div><div id="stk-deck"></div><div id="stk-rows"></div>';
   var multi = document.getElementById('gl-multi');
   if (multi && multi.nextSibling) bento.insertBefore(wrap, multi.nextSibling); else bento.insertBefore(wrap, bento.firstChild);
-  var head = wrap.children[0], railEl = wrap.children[1], phdEl = wrap.children[2], deck = wrap.children[3], rowsEl = wrap.children[4];
+  var railEl = wrap.children[0], phdEl = wrap.children[1], head = wrap.children[2], deck = wrap.children[3], rowsEl = wrap.children[4];
 
   var esc = _glEsc;
-  var S = { day: 0, f: null, fUser: false, all: [], ids: [], res: null, open: false, order: [], items: {}, els: {}, touched: false, anim: null, busy: 0, swiped: 0,
+  var S = { day: 0, week: false, dir: 1, f: null, fUser: false, all: [], ids: [], res: null, open: false, order: [], items: {}, els: {}, touched: false, anim: null, busy: 0, swiped: 0,
     prefs: {}, prefsAt: 0, prefsReady: false, prefsDirty: false, cache: {}, loaded: {}, sig: '' };
   var MAX = 24, PEEK = 54, FRONT = 316, STRIP = 120;
   // v7.94.1: the pile sits in from the edges, leaving a gutter on each side to scroll Home with
@@ -172,6 +188,7 @@
   function ingest(res) {
     if (!S.prefsReady) return;
     S.res = res;
+    if (S.week) { S.all = allItems(res, S.day); S.loaded[S.day] = true; if (S.wkRes) weekIngest(); else { renderRail(); renderTop(); } return; }
     var list = rank(res, S.day), items = {}, ids = [];
     list.forEach(function (it) { items[it.id] = it; ids.push(it.id); });
     // keep the pile in the order you left it; new games join by rank
@@ -213,8 +230,33 @@
       : '<button class="stk-fol" data-sport="' + esc(it.sport) + '" data-team="' + esc(nm) + '" onclick="event.stopPropagation();stkFollow(this.dataset.sport,this.dataset.team)" aria-label="Follow the ' + esc(_glShort(nm)) + '">+ Follow</button>';
     return '<span class="stk-tm"><span class="stk-d" style="' + _glBadgeStyle(t) + '">' + esc(t.abbr) + '</span><b>' + (rk ? '<i>' + esc(rk) + '</i> ' : '') + esc(_glShort(nm)) + '</b>' + sub + '</span>';
   }
+  function dayAb(off) {
+    if (off === 0) return dayWord(0);
+    var d = new Date(); d.setDate(d.getDate() + off);
+    return d.toLocaleDateString(undefined, { weekday: 'short' });
+  }
+  // the line score (schedule: g.per = { a: [...], h: [...] }), same columns as the Games deck
+  function perOk(it) { var per = it && it.g && it.g.per; return !!(per && it.ph !== 'pre' && Math.max((per.a || []).length, (per.h || []).length)); }
+  function perHtml(it) {
+    if (!perOk(it)) return '';
+    var g = it.g, sp = it.sport, a = g.per.a || [], h = g.per.h || [], n = Math.max(a.length, h.length);
+    var reg = sp === 'mlb' ? 9 : sp === 'nhl' ? 3 : (sp === 'mls' || sp === 'nwsl' || sp === 'cbb') ? 2 : 4;
+    var cols = Math.max(reg, n), start = cols > 10 ? cols - 9 : 0, hd = '', ra = '', rh = '';
+    var cell = function (v) { return '<span class="c">' + (v == null ? '–' : esc(v)) + '</span>'; };
+    for (var i = start; i < cols; i++) {
+      var lb = sp === 'mlb' || i < reg ? String(i + 1) : (cols - reg > 1 ? 'OT' + (i - reg + 1) : 'OT');
+      hd += '<span class="c">' + lb + '</span>'; ra += cell(a[i]); rh += cell(h[i]);
+    }
+    var la = _glTeam(sp, g.away, g.awayAbbr, g.awayColor, g.awayAlt), lh = _glTeam(sp, g.home, g.homeAbbr, g.homeColor, g.homeAlt);
+    var tot = function (v) { return '<span class="tot">' + (v == null ? '' : esc(v)) + '</span>'; };
+    return '<span class="stk-ls"><span class="r hd"><span class="t"></span>' + hd + '<span class="tot">T</span></span>' +
+      '<span class="r"><span class="t">' + esc(la.abbr) + '</span>' + ra + tot(g.awayScore) + '</span>' +
+      '<span class="r"><span class="t">' + esc(lh.abbr) + '</span>' + rh + tot(g.homeScore) + '</span></span>';
+  }
+  function frontH(it) { return FRONT + (perOk(it) ? 78 : 0); }
   function cardHtml(it) {
     var g = it.g, sp = it.sport, ph = it.ph, off = _glOff(g);
+    var day = it.off != null ? it.off : S.day;
     var lg = _glLeagueName(sp);
     var scored = ph !== 'pre' && g.awayScore != null && g.homeScore != null;
     var aLo = scored && Number(g.awayScore) < Number(g.homeScore), hLo = scored && Number(g.homeScore) < Number(g.awayScore);
@@ -222,11 +264,12 @@
     var title = _glShort(g.away) + ' at ' + _glShort(g.home);
     // the strip a card shows while it's behind the top one
     var pkSt = ph === 'live' ? status : ph === 'post' ? status : off ? status : (g.network || lg);
+    if (S.week && ph === 'pre' && !off) pkSt = dayAb(day) + (g.network ? ' · ' + g.network : '');
     var pkSc = scored ? esc(g.awayScore) + '–' + esc(g.homeScore) : (ph === 'pre' && !off && !_glTbd(g) ? esc(tm.replace(/\s?(AM|PM)$/, '')) : '');
     var peek = '<span class="stk-pk"><span class="nm">' + esc(title) + '</span><span class="st' + (ph === 'live' ? ' live' : '') + '">' + esc(pkSt) + '</span><span class="sc gl-num">' + pkSc + '</span></span>';
     // the full card
-    var capL = ph === 'live' ? '<span class="gl-ldot"></span>Live · ' + esc(lg) : ph === 'post' ? 'Final · ' + esc(lg) : (S.day >= -1 && S.day < 7 ? esc(dayWord(S.day)) + ' · ' : '') + esc(lg);
-    var capR = ph === 'live' ? esc(status) : ph === 'post' ? (/^final$/i.test(status) ? (S.day !== 0 ? esc(shortDate(S.day)) : '') : esc(status)) : (S.day !== 0 ? esc(shortDate(S.day)) : '');
+    var capL = ph === 'live' ? '<span class="gl-ldot"></span>Live · ' + esc(lg) : ph === 'post' ? 'Final · ' + esc(lg) : (day >= -1 && day < 7 ? esc(dayWord(day)) + ' · ' : '') + esc(lg);
+    var capR = ph === 'live' ? esc(status) : ph === 'post' ? (/^final$/i.test(status) ? (day !== 0 ? esc(shortDate(day)) : '') : esc(status)) : (day !== 0 ? esc(shortDate(day)) : '');
     var mid;
     if (scored) {
       var big = String(g.awayScore).length > 2 || String(g.homeScore).length > 2;
@@ -256,6 +299,7 @@
     return peek + '<span class="stk-full">' +
       '<span class="stk-top"><span class="stk-cap' + (ph === 'live' ? ' live' : '') + '">' + capL + '</span><span class="stk-cap r">' + capR + '</span></span>' +
       '<span class="stk-board">' + teamHtml(it, 'a') + mid + teamHtml(it, 'h') + '</span>' +
+      perHtml(it) +
       (extra ? '<span class="stk-x">' + extra + '</span>' : '') +
       '<span class="stk-ft">' + (avs ? '<span class="gl-avs">' + avs + '</span>' : '') + '<span class="tx">' + esc(label) + '</span><span class="gl-join">' + cta + '</span></span></span>';
   }
@@ -270,11 +314,10 @@
   // up top, then a two-week calendar (Sun–Sat) with a dot in a team's colors
   // on every day one of your teams plays. ‹ › pages two weeks at a time.
   function renderHead() {
-    var w = dayWord(S.day);
-    head.innerHTML = '<div class="stk-days"><button class="stk-day cur' + (S.open ? ' open' : '') + '" onclick="stkDays()" aria-label="' + esc(w) + ', change the day" aria-haspopup="dialog" aria-expanded="' + S.open + '">' + esc(w) + IC.down + '</button></div>' +
-      '<button class="stk-add" onclick="stkAdd()" aria-label="Add a team">Add</button>' + (S.open ? popHtml() : '');
+    head.innerHTML = S.open ? popHtml() : '';
     head.classList.toggle('open', !!S.open); wrap.classList.toggle('pop', !!S.open);
     if (S.open) loadDots();
+    renderPhd(); renderTop();
   }
   var DAY = 86400000;
   function mid0(d) { var x = new Date(d); x.setHours(12, 0, 0, 0); return x; }
@@ -381,47 +424,104 @@
     });
     return out.sort(function (a, b) { return (b.fav ? 1 : 0) - (a.fav ? 1 : 0); });
   }
+  // v7.120.0: one glass bar — your teams playing (badge + score, result or
+  // start time), then Multi view, each sport playing, and Add last.
+  function badgeLabel(it, aw) {
+    var g = it.g, ph = it.ph;
+    if (_glOff(g)) return { tx: 'PPD', cls: '' };
+    if (ph !== 'pre' && g.awayScore != null && g.homeScore != null) {
+      var me = Number(aw ? g.awayScore : g.homeScore), th = Number(aw ? g.homeScore : g.awayScore);
+      if (ph === 'live') return { tx: me + '–' + th, cls: ' live', say: 'live, ' + me + ' to ' + th };
+      return { tx: (me > th ? 'W ' : me < th ? 'L ' : 'T ') + me + '–' + th, cls: me > th ? ' w' : '', say: (me > th ? 'won ' : me < th ? 'lost ' : 'tied ') + me + ' to ' + th };
+    }
+    var tm = _glTbd(g) ? 'TBD' : when(it).replace(/\s?(AM|PM)$/, ''), day = it.off != null ? it.off : S.day;
+    return { tx: (S.week && day !== 0 ? dayAb(day) + ' ' : '') + (tm || 'TBD'), cls: '' };
+  }
+  function barTeams() {
+    var src = S.week ? S.ids.map(function (id) { return S.items[id]; }) : S.all, seen = {}, out = [];
+    src.forEach(function (it) {
+      if (!it) return;
+      [['a', it.g.away, it.ta], ['h', it.g.home, it.th]].forEach(function (t) {
+        if ((t[2] !== 'fav' && t[2] !== 'fol') || seen[it.sport + t[1]]) return;
+        seen[it.sport + t[1]] = 1;
+        var g = it.g, aw = t[0] === 'a';
+        var lk = aw ? _glTeam(it.sport, g.away, g.awayAbbr, g.awayColor, g.awayAlt) : _glTeam(it.sport, g.home, g.homeAbbr, g.homeColor, g.homeAlt);
+        out.push({ id: it.id, it: it, aw: aw, lk: lk, nm: t[1], fav: t[2] === 'fav', lab: badgeLabel(it, aw) });
+      });
+    });
+    return out.map(function (x, i) { x.i = i; return x; }).sort(function (a, b) { return ((b.fav ? 1 : 0) - (a.fav ? 1 : 0)) || (a.i - b.i); });
+  }
   function renderRail() {
-    if (!S.loaded[S.day]) { railEl.innerHTML = ''; return; }
-    var all = S.all, tiles = [], liveOf = function (L) { return L.filter(function (it) { return it.ph === 'live'; }).length; };
-    var mineL = pick(all, 'Yours'), mt = myTeams();
-    var minis = mt.length ? mt.slice(0, 3).map(function (t) { return '<i style="background:' + t.bg + '"></i>'; }).join('') : '<i class="none">' + IC.star + '</i>';
-    tiles.push({ k: 'Yours', icon: '<span class="minis">' + minis + '</span>', nm: 'Yours', n: mineL.length, lv: liveOf(mineL) });
-    var allL = pick(all, 'All');
-    tiles.push({ k: 'All', icon: GRID, nm: 'All', n: allL.length, lv: liveOf(allL) });
+    if (!S.loaded[S.day]) { railEl.innerHTML = ''; S.railSig = ''; return; }
+    var all = S.all, liveOf = function (L) { return L.filter(function (it) { return it.ph === 'live'; }).length; };
+    var mine = S.week || S.f === 'Yours', front = S.order[0];
+    var html = barTeams().map(function (t) {
+      var on = mine && front === t.id;
+      return '<button class="stk-bt' + (on ? ' on' : '') + '" data-id="' + esc(t.id) + '" onclick="stkTeam(this.dataset.id)" aria-pressed="' + on + '" aria-label="' + esc(_glShort(t.nm) + (t.lab.say ? ', ' + t.lab.say : ', ' + t.lab.tx)) + '">' +
+        '<span class="stk-d" style="' + _glBadgeStyle(t.lk) + '">' + esc(t.lk.abbr) + '</span><span class="rs' + t.lab.cls + '">' + esc(t.lab.tx) + '</span></button>';
+    }).join('');
+    if (html) html += '<i class="dv" aria-hidden="true"></i>';
+    if (typeof multiOpen === 'function') {
+      var lvAll = liveOf(all);
+      html += '<button class="stk-bs" onclick="stkMulti()" aria-label="Multi view' + (lvAll ? ', ' + lvAll + ' live' : '') + '"><span class="em">' + GRID + '</span><span class="nm">Multi</span>' + (lvAll ? '<span class="lv">' + lvAll + '</span>' : '') + '</button>';
+    }
     GAMES_SPORTS.forEach(function (sp) {
       var L = pick(all, sp.key); if (!L.length) return;
-      tiles.push({ k: sp.key, icon: '<span class="emo">' + (EMO[sp.key] || sp.emoji) + '</span>', nm: lgShort(sp.key), n: L.length, lv: liveOf(L), full: sp.name });
+      var on = !S.week && sp.key === S.f, lv = liveOf(L);
+      html += '<button class="stk-bs' + (on ? ' on' : '') + '" data-k="' + esc(sp.key) + '" onclick="stkFilter(this.dataset.k)" aria-pressed="' + on + '" aria-label="' + esc(sp.name + ', ' + L.length + (L.length === 1 ? ' game' : ' games') + (lv ? ', ' + lv + ' live' : '')) + '">' +
+        '<span class="em"><span class="emo">' + (EMO[sp.key] || sp.emoji) + '</span></span><span class="nm">' + esc(lgShort(sp.key)) + '</span>' + (lv ? '<span class="lv">' + lv + '</span>' : '') + '</button>';
     });
-    var html = tiles.map(function (t) {
-      var on = t.k === S.f;
-      return '<button class="stk-tile' + (on ? ' on' : '') + (t.k === 'Yours' ? ' yours' : '') + '" data-k="' + esc(t.k) + '" onclick="stkFilter(this.dataset.k)" aria-pressed="' + on + '" aria-label="' + esc((t.full || t.nm) + ', ' + t.n + (t.n === 1 ? ' game' : ' games') + (t.lv ? ', ' + t.lv + ' live' : '')) + '">' +
-        '<span class="ic">' + t.icon + '</span><span class="nm">' + esc(t.nm) + '</span>' + (t.lv ? '<span class="lv">' + t.lv + '</span>' : '') + '</button>';
-    }).join('');
+    html += '<button class="stk-bs add" onclick="stkAdd()" aria-label="Add a team"><span class="em">' + IC.plus + '</span><span class="nm">Add</span></button>';
     if (S.railSig === html) return;
     S.railSig = html;
     var left = railEl.scrollLeft;
     railEl.innerHTML = html;
     railEl.scrollLeft = left;
   }
+  // Tonight ⌄ | This week ......... Guide · 1 of 3
   function renderPhd() {
-    if (!S.loaded[S.day] || !S.order.length) { phdEl.innerHTML = ''; return; }
-    var L = S.ids.map(function (id) { return S.items[id]; }), lv = L.filter(function (it) { return it.ph === 'live'; }).length;
-    var nm = S.f === 'Yours' ? 'Your games' : S.f === 'All' ? 'Every sport' : lgName(S.f);
+    if (!S.loaded[S.day] && !S.week) { phdEl.innerHTML = ''; S.phdSig = ''; return; }
     var at = S.ids.indexOf(S.order[0]) + 1, N = S.ids.length;
     // the TV guide lives here only when two or more of your teams play that day
-    var guide = S.f === 'Yours' && myTeams().length >= 2 && typeof innGuide === 'function';
-    var html = '<span class="cap">' + esc(nm) + (lv ? ' · <b>' + lv + ' live</b>' : '') + '</span><span class="r">' +
+    var guide = !S.week && S.f === 'Yours' && myTeams().length >= 2 && typeof innGuide === 'function';
+    var html = '<span class="stk-tg" role="group" aria-label="Which days">' +
+      '<button class="' + (S.week ? '' : 'on') + (S.open ? ' open' : '') + '" onclick="stkDayBtn()" aria-label="' + esc(dayWord(S.day)) + ', change the day" aria-haspopup="dialog" aria-expanded="' + !!S.open + '">' + esc(dayWord(S.day)) + IC.down + '</button>' +
+      '<button class="' + (S.week ? 'on' : '') + '" onclick="stkWeek()" aria-pressed="' + !!S.week + '">This week</button></span><span class="r">' +
       (guide ? '<button class="stk-gb" onclick="stkGuide()" aria-label="TV guide for your teams">' + IC.tv + 'Guide</button>' : '') +
-      (N > 1 ? '<span class="cnt">' + at + ' of ' + N + '</span>' : '') + '</span>';
+      (N > 1 && at > 0 ? '<span class="cnt">' + at + ' of ' + N + '</span>' : '') + '</span>';
     if (S.phdSig !== html) { S.phdSig = html; phdEl.innerHTML = html; }
   }
+  // which way the pile comes in: from the side of the bar you tapped toward
+  function aim(sel) {
+    var cur = railEl.querySelector('.on'), nx = null;
+    try { nx = sel && railEl.querySelector(sel); } catch (e) {}
+    S.dir = (cur && nx && nx.offsetLeft < cur.offsetLeft) ? -1 : 1;
+  }
+  function slide() {
+    deck.classList.remove('in-r', 'in-l'); void deck.offsetWidth;
+    deck.classList.add(S.dir < 0 ? 'in-l' : 'in-r');
+    clearTimeout(S.slideT); S.slideT = setTimeout(function () { deck.classList.remove('in-r', 'in-l'); }, 600);
+  }
+  function resetPile() { clearTimeout(S.t1); clearTimeout(S.t2); S.pend = null; S.order = []; S.sig = ''; S.anim = null; S.busy = 0; }
   window.stkFilter = function (k) {
-    if (k === S.f && S.fUser) return;
-    clearTimeout(S.t1); clearTimeout(S.t2); S.pend = null;
-    S.f = k; S.fUser = true; S.order = []; S.sig = ''; S.anim = null; S.busy = 0;
-    if (S.res) ingest(S.res); else render();
+    aim('[data-k="' + k + '"]');
+    var wasWeek = S.week; S.week = false;
+    if (k === S.f && S.fUser && !wasWeek) { S.f = null; S.fUser = false; } // tap the sport you're on to go back to your games
+    else { S.f = k; S.fUser = true; }
+    resetPile();
+    if (S.res) ingest(S.res); else { render(); refresh(); }
+    slide();
   };
+  // a team's badge: its game comes to the front of your pile
+  window.stkTeam = function (id) {
+    aim('[data-id="' + id + '"]');
+    if (!S.week && S.f !== 'Yours') { S.f = 'Yours'; S.fUser = true; resetPile(); if (S.res) ingest(S.res); }
+    var i = S.order.indexOf(id);
+    if (i > 0) { settle(); S.touched = true; S.order = S.order.slice(i).concat(S.order.slice(0, i)); layout(true); }
+    slide();
+  };
+  window.stkMulti = function () { if (typeof multiOpen === 'function') multiOpen(); };
+  window.stkDayBtn = function () { if (S.week) { S.dir = -1; leaveWeek(); slide(); } else stkDays(); };
   window.stkGuide = function () {
     if (typeof innGuide !== 'function') return;
     innGuide({ date: dateFor(S.day), label: 'Your teams', filter: function (it) { return it.mine > 0; } });
@@ -432,15 +532,16 @@
     if (Date.now() < S.busy) { clearTimeout(S.later); S.later = setTimeout(render, S.busy - Date.now() + 30); return; }
     renderHead();
     renderRail();
-    renderPhd();
-    var sig = S.day + '|' + S.f + '|' + S.order.map(function (id) { return id + JSON.stringify([S.items[id].ph, S.items[id].g.awayScore, S.items[id].g.homeScore, S.items[id].g.statusDetail || S.items[id].g.status, S.items[id].g.inning, S.items[id].g.inningHalf, S.items[id].ta, S.items[id].th, S.items[id].fw.names, S.items[id].fw.mine, S.items[id].g.network, S.items[id].g.sit && S.items[id].g.sit.dd]); }).join('|');
+    var sig = (S.week ? 'w' : S.day) + '|' + S.f + '|' + S.order.map(function (id) { return id + JSON.stringify([S.items[id].ph, S.items[id].g.awayScore, S.items[id].g.homeScore, S.items[id].g.statusDetail || S.items[id].g.status, S.items[id].g.inning, S.items[id].g.inningHalf, S.items[id].ta, S.items[id].th, S.items[id].fw.names, S.items[id].fw.mine, S.items[id].g.network, S.items[id].g.sit && S.items[id].g.sit.dd]); }).join('|');
     if (sig === S.sig && deck.firstChild) { layout(); return; }
     S.sig = sig;
     if (!S.order.length) {
       S.els = {};
       deck.style.height = '';
       var w = relWord(S.day);
-      deck.innerHTML = '<div class="stk-empty">' + (S.loaded[S.day] && S.f === 'Yours' && S.all.length
+      deck.innerHTML = '<div class="stk-empty">' + (S.week
+        ? (S.wkLoaded ? '<b>None of your teams play this week</b><small>Nothing in the next seven days.</small><span class="bt"><button onclick="stkDayBtn()">Back to ' + esc(relWord(S.day)) + '</button><button onclick="stkAdd()">Add a team</button></span>' : '<small>Loading the week…</small>')
+        : S.loaded[S.day] && S.f === 'Yours' && S.all.length
         ? '<b>None of your teams play ' + esc(w) + '</b><small>No games for your teams or your friends.</small>' +
           '<span class="bt"><button onclick="stkFilter(\'All\')">Every game</button><button onclick="stkAdd()">Add a team</button></span>'
         : S.loaded[S.day]
@@ -450,8 +551,7 @@
       amb(null);
       return;
     }
-    var html = '<button class="stk-strip" onclick="stkAdd()" aria-label="Add a team"><span>' + IC.plus + 'Add a team</span></button>';
-    html += S.order.map(function (id) {
+    var html = S.order.map(function (id) {
       var it = S.items[id];
       return '<div class="stk-card" role="button" tabindex="0" data-id="' + esc(id) + '" aria-label="' + esc(it.g.away + ' at ' + it.g.home) + '" style="background:' + cardBg(featured(it)) + '">' + cardHtml(it) + '</div>';
     }).join('');
@@ -461,7 +561,17 @@
     S.strip = deck.querySelector('.stk-strip');
     layout(true);
   }
+  // the bar, the switch and Guide take the top card's team color
+  function tint(it) {
+    var c = it ? rgb(featured(it)) : null;
+    if (!c) { wrap.style.removeProperty('--stk-t'); wrap.style.removeProperty('--stk-tl'); return; }
+    for (var i = 0; i < 8 && lum(c) > 0.13; i++) c = mix(c, [0, 0, 0], 0.16);
+    if (lum(c) < 0.012) c = mix(c, [120, 110, 190], 0.16);
+    wrap.style.setProperty('--stk-t', mix(c, [255, 255, 255], 0.08).join(','));
+    wrap.style.setProperty('--stk-tl', mix(c, [255, 255, 255], 0.6).join(','));
+  }
   function amb(it) {
+    tint(it);
     if (!S.amb) return;
     if (!it) { S.amb(null); return; }
     var g = it.g;
@@ -469,10 +579,10 @@
   }
   function layout(instant) {
     var N = S.order.length; if (!N) return;
-    renderPhd();
-    var vis = Math.min(N - 1, 3), strip = !S.touched, R = strip ? Math.min(vis + 1, 3) : vis;
-    var a = S.anim;
-    deck.style.height = (R * PEEK + FRONT) + 'px';
+    renderPhd(); renderRail();
+    var vis = Math.min(N - 1, 2), strip = false, R = vis; // two peek out now: the bar already shows the rest of your teams
+    var a = S.anim, FH = frontH(S.items[S.order[0]]);
+    deck.style.height = (R * PEEK + FH) + 'px';
     var set = function (el, st, tr, front) {
       el.style.transition = instant ? 'none' : tr;
       el.style.top = st.top + 'px'; el.style.left = st.m + 'px'; el.style.right = st.m + 'px'; el.style.height = st.h + 'px';
@@ -484,7 +594,7 @@
     S.order.forEach(function (id, pos) {
       var el = S.els[id]; if (!el) return;
       var st, tr = T_MOVE, front = pos === 0;
-      if (pos === 0) st = { top: R * PEEK, h: FRONT, m: SIDE, op: 1, z: 40 };
+      if (pos === 0) st = { top: R * PEEK, h: FH, m: SIDE, op: 1, z: 40 };
       else if (pos <= R && !(strip && pos === R)) st = { top: (R - pos) * PEEK, h: STRIP, m: SIDE + 8 * pos, op: [1, 1, 0.85, 0.7][pos], z: 40 - pos * 10 };
       else st = { top: 0, h: STRIP, m: backM, op: 0, z: 1 };
       if (a && a.id === id) {
@@ -541,7 +651,7 @@
   }
   function openGame(id) {
     var it = S.items[id];
-    if (it && typeof openGameScreen === 'function') openGameScreen(it.g.gamePk, it.g.away, it.g.home, it.sport, dateFor(S.day));
+    if (it && typeof openGameScreen === 'function') openGameScreen(it.g.gamePk, it.g.away, it.g.home, it.sport, dateFor(it.off != null ? it.off : S.day));
   }
 
   // ── touch: up for the next game, down for the last one ──
@@ -576,6 +686,108 @@
     else if (e.key === 'ArrowDown') { e.preventDefault(); prev(); }
   });
 
+  // ── v7.120.0: This week — your teams' games for the next seven days ──
+  function weekGames(date, key) {
+    var c = S.cache[date], hit = null;
+    if (c && Date.now() - c.at < 120000) c.res.forEach(function (x) { if (x.sport === key) hit = x.games; });
+    if (hit) return Promise.resolve(hit);
+    var k = date + '|' + key, d = DOTS[k];
+    if (d && !d.busy && Date.now() - d.at < 600000) return Promise.resolve(d.games);
+    return fetch(_bsModalScheduleUrl(key, date))
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) { var g = (j && j.games) || []; DOTS[k] = { at: Date.now(), games: g }; return g; })
+      .catch(function () { return []; });
+  }
+  function loadWeek() {
+    var sp = mySports(), jobs = [];
+    for (var off = 0; off < 7; off++) sp.forEach(function (s) {
+      var o = off;
+      jobs.push(weekGames(dateFor(o), s.key).then(function (games) { return { off: o, sport: s.key, games: games }; }));
+    });
+    Promise.all(jobs).then(function (rs) { if (!S.week) return; S.wkRes = rs; S.wkLoaded = true; weekIngest(); });
+  }
+  function weekIngest() {
+    var items = {}, list = [];
+    (S.wkRes || []).forEach(function (r) {
+      var games = r.games;
+      if (r.off === 0 && window._glSched) window._glSched.forEach(function (x) { if (x.sport === r.sport && x.games) games = x.games; }); // today stays live
+      allItems([{ sport: r.sport, games: games }], r.off).forEach(function (it) {
+        var mine = it.ta === 'fav' || it.ta === 'fol' || it.th === 'fav' || it.th === 'fol';
+        if (!mine || items[it.id]) return;
+        it.off = r.off; items[it.id] = it; list.push(it);
+      });
+    });
+    list.sort(function (a, b) { return (a.off - b.off) || (a.off === 0 ? PHR[a.ph] - PHR[b.ph] : 0) || (a.t - b.t); });
+    var ids = list.slice(0, MAX).map(function (it) { return it.id; });
+    var keep = S.order.filter(function (id) { return ids.indexOf(id) !== -1; });
+    S.items = items; S.ids = ids; S.order = keep.length ? keep.concat(ids.filter(function (id) { return keep.indexOf(id) === -1; })) : ids;
+    render();
+  }
+  window.stkWeek = function () {
+    if (S.week) return;
+    S.dir = 1; S.week = true; S.open = false; S.wkLoaded = false; S.wkRes = null; S.items = {}; S.ids = [];
+    resetPile(); S.railSig = '';
+    if (!S.prefsReady) { loadPrefs().then(function () { if (S.week) loadWeek(); }); render(); return; }
+    render(); loadWeek(); slide();
+  };
+  function leaveWeek() {
+    S.week = false; S.wkRes = null; S.items = {}; S.ids = [];
+    resetPile(); S.railSig = '';
+    if (S.res) ingest(S.res); else { render(); refresh(); }
+  }
+
+  // ── v7.120.0: the top of Home — the day, then one line on your teams ──
+  function joinNames(n) { return n.length < 2 ? (n[0] || '') : n.slice(0, -1).join(', ') + ' and ' + n[n.length - 1]; }
+  function summary() {
+    if (!S.prefsReady) return '';
+    if (S.week) {
+      if (!S.wkLoaded) return '';
+      var n = S.ids.length; if (!n) return 'None of your teams play this week.';
+      var nx = null; S.ids.forEach(function (id) { var it = S.items[id]; if (!nx && it && it.ph === 'pre' && !_glOff(it.g)) nx = it; });
+      var out = n + (n === 1 ? ' game' : ' games') + ' this week.';
+      if (nx) { var fa = nx.ta === 'fav' || nx.ta === 'fol'; out += ' ' + _glShort(fa ? nx.g.away : nx.g.home) + ' next, ' + dayAb(nx.off) + (when(nx) ? ' ' + when(nx).replace(/\s?(AM|PM)$/, '') : '') + '.'; }
+      return out;
+    }
+    if (!S.loaded[S.day]) return '';
+    var T = barTeams();
+    if (!T.length) return mySports().length ? 'None of your teams play ' + relWord(S.day) + '.' : 'Add a team to see its games here.';
+    var won = [], lost = [], tied = [], live = [], pre = [];
+    T.forEach(function (t) {
+      var g = t.it.g, nm = _glShort(t.nm);
+      if (_glOff(g)) return;
+      if (t.it.ph !== 'pre' && g.awayScore != null && g.homeScore != null) {
+        var me = Number(t.aw ? g.awayScore : g.homeScore), th = Number(t.aw ? g.homeScore : g.awayScore);
+        if (t.it.ph === 'live') live.push(nm + (me > th ? ' up ' : me < th ? ' down ' : ' tied ') + Math.max(me, th) + '–' + Math.min(me, th));
+        else (me > th ? won : me < th ? lost : tied).push(nm);
+      } else pre.push({ nm: nm, tm: _glTbd(g) ? '' : when(t.it) });
+    });
+    var parts = [];
+    live.forEach(function (x) { parts.push(x + '.'); });
+    if (won.length) parts.push(joinNames(won) + ' won.');
+    if (lost.length) parts.push(joinNames(lost) + ' lost.');
+    if (tied.length) parts.push(joinNames(tied) + ' tied.');
+    if (pre.length === 1) parts.push(pre[0].nm + (pre[0].tm ? ' at ' + pre[0].tm : ' to come') + '.');
+    else if (pre.length) parts.push(joinNames(pre.map(function (x) { return x.nm; })) + ' still to come.');
+    return parts.slice(0, 3).join(' ');
+  }
+  function renderTop() {
+    var hey = document.getElementById('gl-hey'), sub = document.getElementById('gl-date');
+    if (!hey || !sub) return;
+    var d = new Date(), big, small;
+    if (S.week) {
+      big = 'This week';
+      small = ''; // the range would not fit beside the bell and your photo
+    } else {
+      d.setDate(d.getDate() + S.day);
+      big = d.toLocaleDateString(undefined, { weekday: 'long' });
+      small = d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    }
+    var html = esc(big) + (small ? '<i>' + esc(small) + '</i>' : ''), line = summary();
+    if (S.topSig === html + '|' + line) return;
+    S.topSig = html + '|' + line;
+    hey.innerHTML = html; sub.textContent = line;
+  }
+
   // ── the day ──
   window.stkDays = function () {
     S.open = !S.open;
@@ -588,13 +800,13 @@
   // a tap anywhere outside the drop-down closes it (and only closes it)
   var swallow = false;
   document.addEventListener('pointerdown', function (e) {
-    if (!S.open || e.target.closest('.stk-pop') || e.target.closest('.stk-day.cur')) return;
+    if (!S.open || e.target.closest('.stk-pop') || e.target.closest('.stk-tg')) return;
     swallow = true; stkDaysClose();
   }, true);
   document.addEventListener('click', function (e) { if (swallow) { swallow = false; e.stopPropagation(); e.preventDefault(); } }, true);
   window.stkDay = function (off) {
     S.open = false;
-    if (off !== S.day) { clearTimeout(S.t1); clearTimeout(S.t2); S.pend = null; S.day = off; S.order = []; S.items = {}; S.ids = []; S.all = []; S.res = null; S.f = null; S.fUser = false; S.sig = ''; S.anim = null; S.busy = 0; }
+    if (off !== S.day || S.week) { clearTimeout(S.t1); clearTimeout(S.t2); S.pend = null; S.week = false; S.wkRes = null; S.day = off; S.order = []; S.items = {}; S.ids = []; S.all = []; S.res = null; S.f = null; S.fUser = false; S.sig = ''; S.anim = null; S.busy = 0; }
     render();
     refresh();
   };
@@ -726,8 +938,10 @@
   wrapFn('_glRenderLive', function () { if (S.day === 0) { if (S.prefsReady) ingest(window._glSched || []); else loadPrefs().then(refresh); } });
   wrapFn('_glRenderRecaps', renderRows);
   wrapFn('_glRenderComing', renderRows);
+  wrapFn('_glHeader', function () { S.topSig = ''; renderTop(); });
   wrapFn('_glHomeOpen', function () {
     S.touched = false; S.open = false;
+    if (S.week) { S.week = false; S.wkRes = null; S.items = {}; S.ids = []; S.order = []; }
     loadPrefs(S.prefsDirty).then(function () { S.sig = ''; render(); refresh(); });
     renderRows();
   });

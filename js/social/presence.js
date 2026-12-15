@@ -166,6 +166,19 @@
   // Next bigger build: add an entry at the TOP of WHATS_NEW.
   var WHATS_NEW = [
     {
+      id: 'v7.120.0', at: '2026-12-15T12:05:00-08:00',
+      title: 'Home, tied together',
+      sub: 'Your teams lead, and the whole screen takes their color.',
+      items: function () {
+        return [
+          { icon: 'trophy', title: 'Your teams, first in the bar', body: 'Each team playing gets its badge with the score, the result or the start time under it. Tap one and its game comes to the front. Multi view and the day’s sports follow, with Add at the very end.' },
+          { icon: 'history', title: 'Tonight, or This week', body: 'The switch over the pile. This week is every game your teams play in the next seven days. Tap Tonight for another day, as before.' },
+          { icon: 'palette', title: 'One color at a time', body: 'The bar, the switch and Guide take the top card’s team color, and cards slide in from the side you tapped toward.' },
+          { icon: 'bars', title: 'The line score, on the card', body: 'Once a game has one, the top card shows it by quarter, period or inning. The top of Home now reads the day and one line on how your teams did.' }
+        ];
+      }
+    },
+    {
       id: 'v7.117.0', at: '2026-12-10T20:15:00-08:00',
       title: 'Who’s winning it, at a glance',
       sub: 'Under the court on the NBA Cheat Sheet: the players.',
