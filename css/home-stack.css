@@ -225,3 +225,44 @@ html.stk-on #screen-home .gl-hd small{order:2;margin:5px 0 0;font-size:13.5px;li
 #stk-deck.in-l .stk-card{animation:stkInL .38s cubic-bezier(.22,1,.36,1) both}
 #stk-deck.in-r .stk-card.front,#stk-deck.in-l .stk-card.front{animation-duration:.44s;animation-delay:.07s}
 @media (prefers-reduced-motion:reduce){#stk-deck.in-r .stk-card,#stk-deck.in-l .stk-card{animation:none}}
+
+/* ══ v7.121.0: the pass — one player throws to another across the bar, in
+   the sport you're going to; college balls wear a graduation cap ══ */
+.stk-v2{position:relative}
+.stk-bar>*{transition:opacity .14s ease}
+.stk-bar.passing>*{opacity:.14}
+.stk-bs .em .emo.col{position:relative;display:inline-block}
+.stk-bs .em .emo.col i{position:absolute;left:50%;top:-10px;font-style:normal;font-size:14px;line-height:1;transform:translateX(-50%) rotate(-10deg)}
+#stk-pass{position:absolute;z-index:3;border-radius:36px;overflow:hidden;pointer-events:none}
+#stk-pass .sx{position:absolute;top:14px;height:56px;animation:stkPStage .82s linear both}
+#stk-pass .p,#stk-pass .c{position:absolute;top:2px;width:38px;height:50px;margin-left:-19px}
+#stk-pass .p{left:0;transform:scaleX(-1)}
+#stk-pass .c{left:100%}
+#stk-pass .p>span,#stk-pass .c>span{display:block;transform-origin:50% 100%}
+#stk-pass .p>span{animation:stkPThrow .82s both}
+#stk-pass .c>span{animation:stkPCatch .82s both}
+#stk-pass .bx{position:absolute;left:18px;top:16px;width:18px;height:18px;margin-left:-9px;animation:stkPFly .82s both}
+#stk-pass .bx.low{top:36px}
+#stk-pass .by{position:relative;display:block;width:18px;height:18px}
+#stk-pass .bz{display:block;width:18px;height:18px}
+#stk-pass .cap{position:absolute;left:1px;top:-7px;transform:rotate(-10deg)}
+#stk-pass .by.bb{animation:stkPArcS .82s both}
+#stk-pass .by.bs{animation:stkPArcM .82s both}
+#stk-pass .by.fb{animation:stkPArcL .82s both}
+#stk-pass .by.bb .bz,#stk-pass .by.bs .bz{animation:stkPSpin .82s both}
+#stk-pass .by.sc .bz{animation:stkPRoll .82s both}
+#stk-pass .by.fb .bz{animation:stkPTilt .82s both}
+#stk-pass .by.hk .bz{animation:stkPGlide .82s both}
+@keyframes stkPStage{0%{opacity:0}10%{opacity:1}88%{opacity:1}100%{opacity:0}}
+@keyframes stkPThrow{0%{transform:translateY(8px)}12%{transform:none}22%{transform:rotate(9deg)}34%{transform:rotate(-11deg)}50%,100%{transform:none}}
+@keyframes stkPCatch{0%{transform:translateY(8px)}12%,74%{transform:none}82%{transform:rotate(8deg) scale(1.07)}93%,100%{transform:none}}
+@keyframes stkPFly{0%,26%{left:18px}78%,100%{left:calc(100% - 18px)}}
+@keyframes stkPArcS{0%,26%{transform:none;animation-timing-function:ease-out}52%{transform:translateY(-9px);animation-timing-function:ease-in}78%,100%{transform:none}}
+@keyframes stkPArcM{0%,26%{transform:translateY(-4px);animation-timing-function:ease-out}52%{transform:translateY(-16px);animation-timing-function:ease-in}78%,100%{transform:translateY(-2px)}}
+@keyframes stkPArcL{0%,26%{transform:translateY(-4px);animation-timing-function:ease-out}52%{transform:translateY(-19px);animation-timing-function:ease-in}78%,100%{transform:translateY(-2px)}}
+@keyframes stkPSpin{0%,26%{transform:none}78%,100%{transform:rotate(-360deg)}}
+@keyframes stkPRoll{0%,26%{transform:none}78%,100%{transform:rotate(540deg)}}
+@keyframes stkPTilt{0%,26%{transform:rotate(-30deg)}52%{transform:rotate(0deg)}78%,100%{transform:rotate(28deg)}}
+@keyframes stkPGlide{0%,26%{transform:none}40%{transform:scaleX(1.5)}78%,100%{transform:none}}
+#stk-deck.late.in-r .stk-card,#stk-deck.late.in-l .stk-card{animation-delay:.3s}
+#stk-deck.late.in-r .stk-card.front,#stk-deck.late.in-l .stk-card.front{animation-delay:.37s}

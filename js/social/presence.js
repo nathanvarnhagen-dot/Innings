@@ -166,6 +166,18 @@
   // Next bigger build: add an entry at the TOP of WHATS_NEW.
   var WHATS_NEW = [
     {
+      id: 'v7.121.0', at: '2026-12-15T12:40:00-08:00',
+      title: 'Pass it over',
+      sub: 'Tap from one team or sport to another on Home and the ball goes with you.',
+      items: function () {
+        return [
+          { icon: 'trophy', title: 'A pass across the bar', body: 'One player throws, another catches, right inside the bar, and then your games slide in. It takes under a second.' },
+          { icon: 'palette', title: 'In the sport you’re going to', body: 'A chest pass for basketball, a spiral for football, a puck along the ice, a throw to the glove, a ball along the grass.' },
+          { icon: 'age', title: 'College wears the cap', body: 'College football and college basketball put a graduation cap on their own ball, in the bar and in the air.' }
+        ];
+      }
+    },
+    {
       id: 'v7.120.0', at: '2026-12-15T12:05:00-08:00',
       title: 'Home, tied together',
       sub: 'Your teams lead, and the whole screen takes their color.',

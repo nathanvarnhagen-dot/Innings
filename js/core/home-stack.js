@@ -37,6 +37,12 @@
 //   · the top card carries the line score once a game has one.
 //   · cards slide in from the side you tapped toward.
 //   · the "Add a team" strip no longer rides the top of the pile.
+// v7.121.0 — the pass: tap from one team or sport to another and, inside
+// the bar, one player throws to another across it — in the sport you're
+// going TO (a chest pass, a spiral, a puck along the ice, a throw to the
+// glove, a ball along the grass) — then the pile slides in. College
+// football and basketball wear a graduation cap on their own ball, in the
+// bar and in the air. Reduced motion skips the pass.
 
 (function () {
   if (!window.INNINGS_GLASS) return;
@@ -408,7 +414,8 @@
   }
 
   // ── v7.99.0: the rail (Yours · All · each sport playing) and the line over the pile ──
-  var SHORT = { cfb: 'CFB', cbb: 'CBB' }, EMO = { cfb: '🎓' };
+  var SHORT = { cfb: 'CFB', cbb: 'CBB' }, COLLEGE = { cfb: '🏈', cbb: '🏀' };
+  function sportEmo(sp) { return COLLEGE[sp.key] ? '<span class="emo col">' + COLLEGE[sp.key] + '<i>🎓</i></span>' : '<span class="emo">' + sp.emoji + '</span>'; }
   var GRID = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg>';
   function lgName(k) { var s = GAMES_SPORTS.filter(function (x) { return x.key === k; })[0]; return s ? s.name : k.toUpperCase(); }
   function lgShort(k) { var s = GAMES_SPORTS.filter(function (x) { return x.key === k; })[0]; return SHORT[k] || (s && s.name.length <= 5 ? s.name : k.toUpperCase()); }
@@ -469,7 +476,7 @@
       var L = pick(all, sp.key); if (!L.length) return;
       var on = !S.week && sp.key === S.f, lv = liveOf(L);
       html += '<button class="stk-bs' + (on ? ' on' : '') + '" data-k="' + esc(sp.key) + '" onclick="stkFilter(this.dataset.k)" aria-pressed="' + on + '" aria-label="' + esc(sp.name + ', ' + L.length + (L.length === 1 ? ' game' : ' games') + (lv ? ', ' + lv + ' live' : '')) + '">' +
-        '<span class="em"><span class="emo">' + (EMO[sp.key] || sp.emoji) + '</span></span><span class="nm">' + esc(lgShort(sp.key)) + '</span>' + (lv ? '<span class="lv">' + lv + '</span>' : '') + '</button>';
+        '<span class="em">' + sportEmo(sp) + '</span><span class="nm">' + esc(lgShort(sp.key)) + '</span>' + (lv ? '<span class="lv">' + lv + '</span>' : '') + '</button>';
     });
     html += '<button class="stk-bs add" onclick="stkAdd()" aria-label="Add a team"><span class="em">' + IC.plus + '</span><span class="nm">Add</span></button>';
     if (S.railSig === html) return;
@@ -491,6 +498,69 @@
       (N > 1 && at > 0 ? '<span class="cnt">' + at + ' of ' + N + '</span>' : '') + '</span>';
     if (S.phdSig !== html) { S.phdSig = html; phdEl.innerHTML = html; }
   }
+  // ── v7.121.0: the pass ──
+  // Drawn like the Games-page rail scenes (same figures, same balls). It
+  // lives in a layer laid exactly over the bar and clipped to it, so
+  // nothing is ever drawn above the bar.
+  var PC = '#F3F1FF', PG = '#F2C869';
+  var PASS = (function () {
+    var arm = function (d) { return '<path d="' + d + '" stroke="' + PC + '" stroke-width="3" stroke-linecap="round"/>'; };
+    var fig = function (parts) { return '<svg width="38" height="50" viewBox="0 0 30 40" fill="none" style="overflow:visible;display:block">' + parts + '</svg>'; };
+    var ball = function (inner) { return '<svg width="18" height="18" viewBox="0 0 26 26" style="display:block">' + inner + '</svg>'; };
+    var LEGS = '<path d="M15 25L10.5 38M15 25L20.5 38" stroke="' + PC + '" stroke-width="3.6" stroke-linecap="round"/>';
+    var TORSO = '<path d="M9.5 13.5q0-2 2.5-2h6q2.5 0 2.5 2v12h-11z" fill="' + PG + '"/>';
+    var HEAD = '<circle cx="15" cy="6.5" r="5" fill="' + PC + '"/>';
+    var PADS = '<path d="M9 13.5q0-2 2.5-2h7q2.5 0 2.5 2l-1.2 5v7h-9.6v-7z" fill="' + PC + '"/><path d="M10.4 23h9.2" stroke="' + PG + '" stroke-width="2"/>';
+    var HELMET = '<circle cx="15" cy="6.5" r="5.3" fill="' + PG + '"/><path d="M12 1.9q3-1 6 .2" stroke="#1A1640"/><path d="M10.2 7.3h-2.5v2.6" stroke="' + PC + '" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>';
+    var JERSEY = '<path d="M9.5 13.5q0-2 2.5-2h6q2.5 0 2.5 2l-.8 5v7h-9.4v-7z" fill="' + PC + '"/><path d="M10.6 23h8.8" stroke="#1A1640" stroke-width="1.6"/>';
+    var CAP = '<circle cx="15" cy="7" r="4.8" fill="' + PC + '"/><path d="M10.2 6.2a4.8 4.8 0 0 1 9.6 0z" fill="' + PG + '"/><path d="M10.6 6.2h-3.4" stroke="' + PG + '" stroke-width="2" stroke-linecap="round"/>';
+    var STICK = '<path d="M7 19L1 37" stroke="#D8B27A" stroke-width="2.6" stroke-linecap="round"/><path d="M1 37L-5 38.5" stroke="' + PC + '" stroke-width="3.2" stroke-linecap="round"/>';
+    var CIRC = 'M13 3.5a9.5 9.5 0 1 0 0 19a9.5 9.5 0 0 0 0-19Z';
+    return {
+      // [thrower, catcher] — both drawn facing left; the thrower is mirrored by its wrapper
+      fig: {
+        bb: [fig(LEGS + TORSO + HEAD + arm('M12 15.5L5.5 16.5M18 16L7 18')), fig(LEGS + TORSO + HEAD + arm('M11.5 15L4.5 15M18 15.5L7 18'))],
+        fb: [fig(LEGS + PADS + HELMET + arm('M11.5 15L4.5 19.5') + arm('M19 14.5L22 5')), fig(LEGS + PADS + HELMET + arm('M12 15L5 8.5M17 15L8 9.5'))],
+        hk: [fig(LEGS + JERSEY + HELMET + arm('M12 15L7 19') + STICK), fig(LEGS + JERSEY + HELMET + arm('M12 15L7 19') + STICK)],
+        bs: [fig(LEGS + JERSEY + CAP + arm('M11.5 15L5 18.5') + arm('M19 14.5L22 5')), fig(LEGS + JERSEY + CAP + arm('M18.5 15L21 21') + arm('M11.5 15L4.5 13.8') + '<circle cx="3.4" cy="13.5" r="4.4" fill="#9A552F" stroke="#5B2E18"/>')],
+        sc: [fig(LEGS + TORSO + HEAD + arm('M12 15L7 20M18 15L22.5 19')), fig(LEGS + TORSO + HEAD + arm('M12 15L7 20M18 15L22.5 19'))]
+      },
+      ball: {
+        bb: ball('<path d="' + CIRC + '" fill="#E9772B" stroke="#B4541A"/><path d="M3.5 13h19M13 3.5v19M6.3 6.3c3.2 3.4 3.2 10 0 13.4M19.7 6.3c-3.2 3.4-3.2 10 0 13.4" fill="none" stroke="#2A1608" stroke-width="1.3" stroke-linecap="round"/>'),
+        fb: ball('<path d="M2 13C6.5 5.5 19.5 5.5 24 13C19.5 20.5 6.5 20.5 2 13Z" fill="#9A552F" stroke="#5B2E18"/><path d="M7 8.7V17.3M19 8.7V17.3" fill="none" stroke="' + PC + '" stroke-width="1.3" stroke-linecap="round"/><path d="M10 13h6M11.5 11.6v2.8M13 11.6v2.8M14.5 11.6v2.8" fill="none" stroke="' + PC + '" stroke-width="1.2" stroke-linecap="round"/>'),
+        hk: ball('<path d="M3 10.5a10 4.5 0 0 1 20 0v5a10 4.5 0 0 1-20 0z" fill="#0B0718" stroke="#A89FE8"/><path d="M3 10.5a10 4.5 0 0 0 20 0" fill="none" stroke="#A89FE8" stroke-width="1.3" stroke-linecap="round"/>'),
+        bs: ball('<path d="' + CIRC + '" fill="#F6F2E8" stroke="#CFC7B4"/><path d="M7.6 5.4c2.8 3.9 2.8 11.3 0 15.2M18.4 5.4c-2.8 3.9-2.8 11.3 0 15.2" fill="none" stroke="#D2342B" stroke-width="1.3" stroke-linecap="round"/>'),
+        sc: ball('<path d="' + CIRC + '" fill="#FAFAFA" stroke="#C9C9D6"/><path d="M13 9.2l3.6 2.6-1.4 4.2h-4.4l-1.4-4.2Z" fill="#1A1640"/><path d="M13 9.2V4M16.6 11.8l4.8-1.6M15.2 16l3 4M10.8 16l-3 4M9.4 11.8l-4.8-1.6" fill="none" stroke="#1A1640" stroke-width="1.3" stroke-linecap="round"/>')
+      },
+      // the graduation cap a college ball wears
+      cap: '<svg class="cap" width="16" height="11" viewBox="0 0 20 14" fill="none"><path d="M5 7v3.6c3 2 7 2 10 0V7" fill="#1A1640" stroke="' + PC + '" stroke-width="1"/><path d="M10 1L19 5L10 9L1 5Z" fill="#1A1640" stroke="' + PC + '" stroke-width="1" stroke-linejoin="round"/><path d="M19 5v5" stroke="' + PG + '" stroke-width="1.4" stroke-linecap="round"/></svg>',
+      kind: { nba: 'bb', wnba: 'bb', cbb: 'bb', nfl: 'fb', cfb: 'fb', nhl: 'hk', mlb: 'bs', mls: 'sc', nwsl: 'sc' }
+    };
+  })();
+  function barBtn(attr, val) {
+    var hit = null;
+    Array.prototype.forEach.call(railEl.children, function (el) { if (!hit && el.dataset && el.dataset[attr] === val) hit = el; });
+    return hit;
+  }
+  function pass(fromEl, toEl, sport) {
+    var kind = PASS.kind[sport];
+    if (!kind || !fromEl || !toEl || fromEl === toEl) return false;
+    try { if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false; } catch (e) {}
+    var br = railEl.getBoundingClientRect(), a = fromEl.getBoundingClientRect(), b = toEl.getBoundingClientRect();
+    var x1 = a.left + a.width / 2 - br.left, x2 = b.left + b.width / 2 - br.left;
+    if (Math.abs(x2 - x1) < 40) return false;
+    var el = S.passEl;
+    if (!el) { el = S.passEl = document.createElement('div'); el.id = 'stk-pass'; el.setAttribute('aria-hidden', 'true'); wrap.appendChild(el); }
+    el.style.left = railEl.offsetLeft + 'px'; el.style.top = railEl.offsetTop + 'px'; el.style.width = railEl.offsetWidth + 'px'; el.style.height = railEl.offsetHeight + 'px';
+    var f = PASS.fig[kind], low = kind === 'hk' || kind === 'sc';
+    el.innerHTML = '<div class="sx" style="left:' + Math.round(Math.min(x1, x2)) + 'px;width:' + Math.round(Math.abs(x2 - x1)) + 'px' + (x2 < x1 ? ';transform:scaleX(-1)' : '') + '">' +
+      '<span class="p"><span>' + f[0] + '</span></span><span class="c"><span>' + f[1] + '</span></span>' +
+      '<span class="bx' + (low ? ' low' : '') + '"><span class="by ' + kind + '"><span class="bz">' + PASS.ball[kind] + '</span>' + (COLLEGE[sport] ? PASS.cap : '') + '</span></span></div>';
+    railEl.classList.add('passing'); deck.classList.add('late');
+    clearTimeout(S.passT);
+    S.passT = setTimeout(function () { el.innerHTML = ''; railEl.classList.remove('passing'); deck.classList.remove('late'); }, 880);
+    return true;
+  }
   // which way the pile comes in: from the side of the bar you tapped toward
   function aim(sel) {
     var cur = railEl.querySelector('.on'), nx = null;
@@ -500,14 +570,14 @@
   function slide() {
     deck.classList.remove('in-r', 'in-l'); void deck.offsetWidth;
     deck.classList.add(S.dir < 0 ? 'in-l' : 'in-r');
-    clearTimeout(S.slideT); S.slideT = setTimeout(function () { deck.classList.remove('in-r', 'in-l'); }, 600);
+    clearTimeout(S.slideT); S.slideT = setTimeout(function () { deck.classList.remove('in-r', 'in-l'); }, deck.classList.contains('late') ? 1000 : 600);
   }
   function resetPile() { clearTimeout(S.t1); clearTimeout(S.t2); S.pend = null; S.order = []; S.sig = ''; S.anim = null; S.busy = 0; }
   window.stkFilter = function (k) {
     aim('[data-k="' + k + '"]');
     var wasWeek = S.week; S.week = false;
     if (k === S.f && S.fUser && !wasWeek) { S.f = null; S.fUser = false; } // tap the sport you're on to go back to your games
-    else { S.f = k; S.fUser = true; }
+    else { pass(railEl.querySelector('.on'), barBtn('k', k), k); S.f = k; S.fUser = true; }
     resetPile();
     if (S.res) ingest(S.res); else { render(); refresh(); }
     slide();
@@ -515,6 +585,7 @@
   // a team's badge: its game comes to the front of your pile
   window.stkTeam = function (id) {
     aim('[data-id="' + id + '"]');
+    pass(railEl.querySelector('.on'), barBtn('id', id), String(id).split(':')[0]);
     if (!S.week && S.f !== 'Yours') { S.f = 'Yours'; S.fUser = true; resetPile(); if (S.res) ingest(S.res); }
     var i = S.order.indexOf(id);
     if (i > 0) { settle(); S.touched = true; S.order = S.order.slice(i).concat(S.order.slice(0, i)); layout(true); }
