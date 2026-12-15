@@ -166,6 +166,18 @@
   // Next bigger build: add an entry at the TOP of WHATS_NEW.
   var WHATS_NEW = [
     {
+      id: 'v7.122.0', at: '2026-12-15T15:00:00-08:00',
+      title: 'The marquee',
+      sub: 'Multi view now has the day’s big games up before anything starts.',
+      items: function () {
+        return [
+          { icon: 'trophy', title: 'The big game, up top', body: 'Both teams’ colors, a countdown to the start, where it’s on and where it’s played. Your teams lead; then playoff and headline games, then national TV.' },
+          { icon: 'bars', title: 'Swipe a game up', body: 'Swipe a row up and it takes the top spot. Swipe a game from Later today up and it joins the board. Swipe one away to take it off.' },
+          { icon: 'history', title: 'It goes live in place', body: 'When games start the board turns back into the live board you know, and games still waiting count down on their tiles.' }
+        ];
+      }
+    },
+    {
       id: 'v7.121.0', at: '2026-12-15T12:40:00-08:00',
       title: 'Pass it over',
       sub: 'Tap from one team or sport to another on Home and the ball goes with you.',

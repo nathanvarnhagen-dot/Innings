@@ -379,3 +379,82 @@
 .mv-ac.mv-slot{height:auto;align-self:stretch}
 #screen-multi .mv-tip{margin-top:-4px}
 @media (prefers-reduced-motion: reduce){.mv-tile.mv-resized{animation:none}}
+
+/* ══ v7.122.0 — before anything starts: the marquee (mock B). The day's big
+   game stands tall in both teams' colors with a countdown; the rest of the
+   board are rows under it; what's later today is the rail. Each is still a
+   tile underneath, so the swipes are the same — and a row swiped up takes
+   the top spot. Nothing here scrolls. ══ */
+.mq-hd{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin-bottom:-2px}
+.mq-hd-t{display:flex;flex-direction:column;gap:2px;min-width:0}
+.mq-hd-t small{font-size:10.5px;font-weight:700;letter-spacing:.16em;color:#B9B2E6}
+.mq-hd-t b{font-family:'Barlow Condensed',sans-serif;font-size:27px;font-weight:800;letter-spacing:.03em;line-height:1;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mq-first{flex-shrink:0;padding:6px 10px;border-radius:999px;background:rgba(232,199,102,.12);color:#E8C766;font-family:'Barlow Condensed',sans-serif;font-size:14px;font-weight:700;letter-spacing:.1em;white-space:nowrap}
+#screen-multi .mv-grid.mvq{display:flex;flex-direction:column;gap:8px;flex:1 1 0;min-height:-webkit-min-content;min-height:min-content;max-height:none}
+#screen-multi .mv-grid.mvq .mv-tile.be{container-type:normal}
+#screen-multi .mvq .mq-hero{flex:1 1 0;min-height:160px;max-height:340px;border-radius:24px}
+.mvq .mq-row{flex:0 0 56px;border-radius:16px}
+/* five or six on the board: the rows pair up under the tall one */
+#screen-multi .mv-grid.mvq.n5,#screen-multi .mv-grid.mvq.n6{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(150px,1fr);grid-auto-rows:62px}
+#screen-multi .mvq.n5 .mq-hero,#screen-multi .mvq.n6 .mq-hero{grid-column:1/-1;min-height:150px}
+.mvq.n5 .mv-tile.mv-slot,.mvq.n6 .mv-tile.mv-slot{height:62px}
+.mvq .mv-tile.mv-slot{flex:0 0 46px;flex-direction:row;border-radius:16px}
+.mv-tile.be.mq .mv-open{border-radius:inherit}
+.mq .mv-bands{flex-direction:row;border-bottom:0}
+.mq .mvb{flex:1 1 0;min-width:0;height:auto}
+.mq .mvb::before{opacity:.8}
+.mq .mvb+.mvb{border-top:0}
+.mq .mvb:first-child{z-index:1;margin-right:-22px;padding-right:34px;clip-path:polygon(0 0,100% 0,calc(100% - 22px) 100%,0 100%)}
+.mq .mvb+.mvb .ab{text-align:right}
+.mq .mvb+.mvb .sc{order:-1}
+.mq .mvb .ab{flex:1 1 auto}
+/* the tall one */
+.mv-tile.be.mq-hero .mv-open{flex-direction:column}
+.mq-hero .mv-bands{flex:1 1 0;min-height:52px}
+.mq-hero .mvb{padding:0 16px}
+.mq-hero .mvb .ab{font-size:clamp(38px,13vw,56px);letter-spacing:.02em;text-overflow:clip}
+.mq-hero .mvb .sc{font-size:40px}
+.mv-tile.be.mq-hero .mv-in{flex:0 0 auto;gap:8px;padding:11px 14px 13px}
+.mq-meta{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0;white-space:nowrap}
+.mq-meta .lg{font-size:10.5px;font-weight:700;letter-spacing:.14em;color:#D9D4F5;flex-shrink:0}
+.mq-tag,.mq-net{min-width:0;overflow:hidden;text-overflow:ellipsis;font-family:'Barlow Condensed',sans-serif;font-size:13px;font-weight:700;letter-spacing:.1em;text-transform:uppercase}
+.mq-tag{color:#E8C766}
+.mq-net{color:#C7C0E8}
+.mq-main{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;min-width:0}
+.mq-cd{display:flex;flex-direction:column;gap:2px;flex-shrink:0;font-family:'Barlow Condensed',sans-serif}
+.mq-cd small{font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text',sans-serif;font-size:9.5px;font-weight:800;letter-spacing:.16em;color:#B9B2E6}
+.mq-cd b{font-size:46px;font-weight:700;line-height:.95;letter-spacing:.01em;color:#fff;font-variant-numeric:tabular-nums;white-space:nowrap}
+.mq-side{display:flex;flex-direction:column;align-items:flex-end;gap:3px;min-width:0;font-size:11.5px;font-weight:600;color:#D9D4F5;text-align:right}
+.mq-side>span{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mq-side .mv-fr{min-height:0;font-size:11.5px;font-weight:500}
+.mq-hero.mq-target{box-shadow:inset 0 0 0 2px rgba(201,184,255,.9),0 0 26px rgba(168,159,232,.45),0 14px 30px rgba(0,0,0,.35);transform:scale(.985);transition:transform .18s ease,box-shadow .18s ease}
+/* the rows */
+.mv-tile.be.mq-row .mv-open{flex-direction:row;align-items:stretch}
+.mq-row .mv-bands{flex:0 0 150px}
+.mq-row .mvb{padding:0 11px}
+.mq-row .mvb:first-child{margin-right:-14px;padding-right:22px;clip-path:polygon(0 0,100% 0,calc(100% - 14px) 100%,0 100%)}
+.mq-row .mvb .ab{font-size:19px}
+.mq-row .mvb .sc{font-size:22px}
+.mv-tile.be.mq-row .mv-in{flex:1 1 0;flex-direction:row;align-items:center;gap:10px;padding:0 12px}
+.mq-row .mq-meta{flex:1 1 0;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px}
+.mq-row .mq-meta .lg{font-size:10px;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.mq-row .mq-tag,.mq-row .mq-net{max-width:100%;font-size:12.5px}
+.mq-row .mq-cd small,.mq-row .mq-side{display:none}
+.mq-row .mq-cd b{font-size:23px}
+.mvq.n5 .mq-row .mq-tag,.mvq.n5 .mq-row .mq-net,.mvq.n6 .mq-row .mq-tag,.mvq.n6 .mq-row .mq-net{display:none}
+.mvq.n5 .mv-tile.be.mq-row .mv-open,.mvq.n6 .mv-tile.be.mq-row .mv-open{flex-direction:column}
+.mvq.n5 .mq-row .mv-bands,.mvq.n6 .mq-row .mv-bands{flex:0 0 34px}
+.mvq.n5 .mq-row .mvb .ab,.mvq.n6 .mq-row .mvb .ab{font-size:17px}
+.mvq.n5 .mv-tile.be.mq-row .mv-in,.mvq.n6 .mv-tile.be.mq-row .mv-in{padding:0 10px}
+.mvq.n5 .mq-row .mq-cd b,.mvq.n6 .mq-row .mq-cd b{font-size:17px}
+.mvq.n5 .mq-hero .mq-cd b,.mvq.n6 .mq-hero .mq-cd b{font-size:38px}
+.mv-editing .mq-hero .mq-meta{padding-right:22px}
+/* the rail when it holds what's still to come */
+.mv-ac-ft .st.pre{color:#D9D4F5}
+/* the flyer keeps a marquee tile's shape while it travels */
+.mv-flyer.mq .mvb{height:auto}
+.mv-flyer.mq-row .mv-bands{flex:0 0 40%}
+.mv-flyer.mq.to-card .mv-bands{flex:1 1 0}
+.mv-flyer.mq-hero .mvb .ab{font-size:var(--af)}
+@media (max-width:359px){.mq-row .mv-bands{flex-basis:124px}.mq-cd b{font-size:40px}}
+@media (prefers-reduced-motion: reduce){.mq-hero.mq-target{transition:none}}

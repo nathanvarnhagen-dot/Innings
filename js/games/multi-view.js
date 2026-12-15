@@ -278,7 +278,15 @@ function _mvBoard() {
     // league's list actually arrived)
     var kept = ids.filter(function (p) { return !have[p.sport] || !!by[_mvKey(p.sport, p.gamePk)]; });
     if (kept.length !== ids.length) { ids = kept; changed = true; }
+    var sig0 = JSON.stringify(ids);
     if (st.auto) {
+      // v7.122.0: a big game standing in gives its spot back unless it has started
+      ids = ids.filter(function (p) {
+        if (!p.soft) return true;
+        var sx = by[_mvKey(p.sport, p.gamePk)];
+        if (sx && _mvIsLive(sx.sport, sx.g)) { delete p.soft; return true; }
+        return false;
+      });
       // v7.104.3: the day's board starts with your teams on top — your
       // favorite first, then the teams you follow — whenever they play today
       // and aren't finished. Stays that way until you change the board yourself.
@@ -302,6 +310,17 @@ function _mvBoard() {
         var cur = by[_mvKey(ids[i].sport, ids[i].gamePk)];
         if (cur && _mvPhase(cur.sport, cur.g) === 'post') { ids[i] = _mvEntry(cands.shift()); changed = true; }
       }
+      // v7.122.0: whatever room is left goes to the day's big games that haven't started
+      if (ids.length < MV_AUTO) {
+        var on2 = {};
+        ids.forEach(function (p) { on2[_mvKey(p.sport, p.gamePk)] = true; });
+        var pre = all.filter(function (x) { return _mvPhase(x.sport, x.g) === 'pre' && !on2[_mvKey(x.sport, x.g.gamePk)] && !_mvOff(x.g); });
+        var big = pre.filter(function (x) { return _mvBig(x.sport, x.g) > 0; }).sort(_mvPreRank);
+        // a day with nothing marked big: the soonest games stand in, so the board is never bare
+        if (!big.length && !ids.length) big = pre.filter(function (x) { return typeof _cbbWorthy !== 'function' || _cbbWorthy(x.sport, x.g); }).sort(_mvPreRank);
+        while (ids.length < MV_AUTO && big.length) { var en = _mvEntry(big.shift()); en.soft = 1; ids.push(en); }
+      }
+      if (JSON.stringify(ids) !== sig0) changed = true;
     }
   }
   if (changed) { st.ids = ids; st.day = today; _mvSave(); }
@@ -310,11 +329,63 @@ function _mvBoard() {
     return { sport: p.sport, gamePk: p.gamePk, away: (x && x.g.away) || p.away, home: (x && x.g.home) || p.home, g: x ? x.g : null, phase: x ? _mvPhase(p.sport, x.g) : null };
   });
 }
+// ── v7.122.0: before anything starts — the marquee ──────────────────────
+// With nothing live, the board no longer sits empty: the day's big games
+// stand on it, counting down. Big means a playoff or headline game (the
+// feed's own note: a cup final, a classic, a series), then national TV.
+// Your teams still lead, as before. A big game holds its spot only until
+// a live game wants it ("soft"), and none of this runs once you've set the
+// board yourself.
+var MV_NAT_A = /^(ABC|NBC|CBS|FOX|ESPN|TNT|Peacock|Prime Video|Amazon Prime Video|Amazon|Netflix|Apple TV\+?)$/i;
+var MV_NAT_B = /^(ESPN2|FS1|TBS|truTV|NBA TV|NFL Network|NFLN|MLB Network|MLBN|NHL Network|NHLN|USA|USA Network|The CW|CW)$/i;
+function _mvNational(g) {
+  var n = String((g && g.network) || '').split(/\s*[·,\/]\s*/).map(function (x) { return x.trim(); });
+  return n.some(function (x) { return MV_NAT_A.test(x); }) ? 2 : n.some(function (x) { return MV_NAT_B.test(x); }) ? 1 : 0;
+}
+// the feed's own words for why a game matters ("NBA Cup - Championship", "ALCS Game 3")
+function _mvHead(g) { return String((g && (g.headline || g.seriesDescription || g.seriesSummary)) || '').trim(); }
+function _mvBig(sport, g) {
+  if (!g) return 0;
+  var post = Number(g.seasonType) === 3 || /^[FDLW]$/.test(g.gameType || '');
+  return (post || _mvHead(g) ? 4 : 0) + _mvNational(g);
+}
+function _mvOff(g) { return !!(g && (g.postponed || /postponed|suspended|cancel/i.test(g.status || ''))); }
+// the bigger game first; between equals the earlier start, then the league order
+function _mvPreRank(a, b) {
+  var ba = _mvBig(a.sport, a.g), bb = _mvBig(b.sport, b.g);
+  if (ba !== bb) return bb - ba;
+  var ta = Date.parse(a.g.startTime || '') || 0, tb = Date.parse(b.g.startTime || '') || 0;
+  if (ta !== tb) return ta - tb;
+  var order = (typeof GAMES_SPORTS !== 'undefined' ? GAMES_SPORTS : []).map(function (s) { return s.key; });
+  return order.indexOf(a.sport) - order.indexOf(b.sport);
+}
+// "2H 16M" until it starts; '' when there's no clock to count to
+function _mvCd(g) {
+  if (!g || g.startTimeTBD || _mvOff(g) || /\bTBD\b/i.test(g.statusDetail || '')) return '';
+  var t = Date.parse(g.startTime || '');
+  if (!t) return '';
+  var m = Math.round((t - Date.now()) / 60000);
+  if (m <= 0) return 'STARTING';
+  var h = Math.floor(m / 60), r = m % 60;
+  return h ? h + 'H ' + (r < 10 ? '0' : '') + r + 'M' : r + 'M';
+}
+function _mvVerb(sport) {
+  return sport === 'nba' || sport === 'wnba' || sport === 'cbb' ? 'TIPS IN' : sport === 'nhl' ? 'PUCK DROPS IN' : sport === 'mlb' ? 'FIRST PITCH IN' :
+    sport === 'nfl' || sport === 'cfb' || sport === 'mls' || sport === 'nwsl' ? 'KICKOFF IN' : 'STARTS IN';
+}
 // Live games that aren't on the board
 function _mvAlso(board) {
   var on = {};
   board.forEach(function (e) { on[_mvKey(e.sport, e.gamePk)] = true; });
-  return _mvAll().filter(function (x) { return _mvIsLive(x.sport, x.g) && !on[_mvKey(x.sport, x.g.gamePk)] && (typeof _cbbWorthy !== 'function' || _cbbWorthy(x.sport, x.g)); }).sort(_mvRank);
+  var live = _mvAll().filter(function (x) { return _mvIsLive(x.sport, x.g) && !on[_mvKey(x.sport, x.g.gamePk)] && (typeof _cbbWorthy !== 'function' || _cbbWorthy(x.sport, x.g)); }).sort(_mvRank);
+  window._mv.alsoKind = 'live';
+  if (live.length) return live;
+  // v7.122.0: nothing else is live — what's still to come today takes the rail
+  var next = _mvAll().filter(function (x) {
+    return _mvPhase(x.sport, x.g) === 'pre' && !on[_mvKey(x.sport, x.g.gamePk)] && !_mvOff(x.g) && (_mvBig(x.sport, x.g) > 0 || typeof _cbbWorthy !== 'function' || _cbbWorthy(x.sport, x.g));
+  }).sort(_mvPreRank).slice(0, 16);
+  if (next.length) window._mv.alsoKind = 'next';
+  return next;
 }
 function _mvLiveCount() { return _mvAll().filter(function (x) { return _mvIsLive(x.sport, x.g); }).length; }
 
@@ -372,7 +443,7 @@ function _mvSitHtml(e, ca, ch, flag) {
   var sport = e.sport, g = e.g, ph = e.phase;
   if (!g) return '<span class="mv-sit tx"><small>LOADING</small></span>';
   var key = _mvKey(sport, e.gamePk), lead = g.awayScore != null && g.homeScore != null ? _mvLead(g.awayScore, g.homeScore, ca, ch) : '';
-  if (ph === 'pre') return '<span class="mv-sit tx"><b>' + _mvEsc(_mvStatus(sport, g, ph)) + '</b><small>NOT STARTED</small></span>';
+  if (ph === 'pre') { var cd = _mvCd(g); return cd && cd !== 'STARTING' ? '<span class="mv-sit tx"><small>' + _mvVerb(sport) + '</small><b>' + cd + '</b></span>' : '<span class="mv-sit tx"><b>' + _mvEsc(_mvStatus(sport, g, ph)) + '</b><small>' + (cd ? 'ABOUT TO START' : 'NOT STARTED') + '</small></span>'; }
   if (ph === 'post') return '<span class="mv-sit tx"><b>FINAL</b>' + (lead ? '<small>' + _mvEsc(lead) + '</small>' : '') + '</span>';
   // baseball: a hit's takeover beats the run flag (it's the same moment)
   if (sport === 'mlb') { var pa = _mvPa(key); if (pa) return _mvPaTakeoverHtml(e, pa.last, ca, ch); }
@@ -513,7 +584,7 @@ function _mvSitLine(e, ca, ch, flag) {
   var sport = e.sport, g = e.g, ph = e.phase;
   if (!g) return '';
   if (flag) return _mvFlagText(sport, flag, (flag.side === 'away' ? ca : ch).abbr) + ' · JUST NOW';
-  if (ph === 'pre') return 'NOT STARTED';
+  if (ph === 'pre') { var cdl = _mvCd(g); return cdl === 'STARTING' ? 'ABOUT TO START' : cdl ? _mvVerb(sport) + ' ' + cdl : 'NOT STARTED'; }
   var lead = g.awayScore != null && g.homeScore != null ? _mvLead(g.awayScore, g.homeScore, ca, ch) : '';
   if (ph === 'post') return lead || 'FINAL';
   if (sport === 'mlb') {
@@ -593,6 +664,38 @@ function _mvTileHtml(e, i) {
   '</div>';
 }
 
+// v7.122.0 (mock B): a game on the marquee. The same tile underneath (bands,
+// body, the way off the board), so every swipe works on it — the first one
+// stands tall, the rest are rows under it.
+function _mvEvening(g) { var t = g && Date.parse(g.startTime || ''); return t ? new Date(t).getHours() >= 17 : new Date().getHours() >= 16; }
+function _mvMqTileHtml(e, i, hero) {
+  var g = e.g || {}, t = _mvBandsHtml(e), pre = e.phase === 'pre', cd = pre ? _mvCd(g) : '';
+  var label = (e.away || 'Away') + ' at ' + (e.home || 'Home');
+  var when = _mvStatus(e.sport, e.g, e.phase), head = _mvHead(g), net = String(g.network || '');
+  var big = pre ? (cd || when) : 'FINAL', small = pre && cd && cd !== 'STARTING' ? _mvVerb(e.sport) : pre && cd ? 'ANY MINUTE' : '';
+  return '<div class="mv-tile be mq ' + (hero ? 'mq-hero' : 'mq-row') + '" data-i="' + i + '" data-k="' + _mvEsc(_mvKey(e.sport, e.gamePk)) + '">' +
+    '<button class="mv-open" onclick="multiOpenGame(' + i + ')" aria-label="' + _mvEsc(label + ', ' + when) + '">' +
+      '<span class="mv-bands">' + t.html + '</span>' +
+      '<span class="mv-in">' +
+        '<span class="mq-meta"><span class="lg">' + _mvEsc(_mvLeague(e.sport) + (pre && cd ? ' · ' + when : '')) + '</span>' +
+          (head ? '<span class="mq-tag">' + _mvEsc(head) + '</span>' : net ? '<span class="mq-net">' + _mvEsc(net) + '</span>' : '') + '</span>' +
+        '<span class="mq-main"><span class="mq-cd">' + (small ? '<small>' + small + '</small>' : '') + '<b>' + _mvEsc(big) + '</b></span>' +
+          '<span class="mq-side">' + (head && net ? '<span>' + _mvEsc(net) + '</span>' : '') + (g.venue ? '<span>' + _mvEsc(g.venue) + '</span>' : '') + _mvFriendsHtml(e.gamePk) + '</span></span>' +
+      '</span>' +
+    '</button>' +
+    '<button class="mv-x" onclick="multiRemove(' + i + ')" aria-label="Take ' + _mvEsc(label) + ' off the board">' + MV_X + '</button>' +
+  '</div>';
+}
+function _mvMqHeadHtml(shown) {
+  var first = shown.filter(function (e) { return e.phase === 'pre' && e.g && _mvCd(e.g); })
+    .sort(function (a, b) { return (Date.parse(a.g.startTime || '') || 0) - (Date.parse(b.g.startTime || '') || 0); })[0];
+  var day = '';
+  try { day = new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }).replace(/,/g, '').toUpperCase(); } catch (x) {}
+  var cd = first ? _mvCd(first.g) : '';
+  return '<div class="mq-hd"><span class="mq-hd-t"><small>' + _mvEsc(day) + '</small><b>' + (_mvEvening(shown[0] && shown[0].g) ? 'TONIGHT’S' : 'TODAY’S') + ' MARQUEE</b></span>' +
+    (cd ? '<span class="mq-first">' + (cd === 'STARTING' ? 'STARTING NOW' : 'FIRST UP ' + cd) + '</span>' : '') + '</div>';
+}
+
 // ── the screen ──
 function _mvRender() {
   var body = _mv$('mv-body');
@@ -605,8 +708,12 @@ function _mvRender() {
     var bo = function (x) { var n = M.benched.indexOf(_mvKey(x.sport, x.g.gamePk)); return n < 0 ? 99 : n; };
     also = also.map(function (x, n) { return { x: x, n: n }; }).sort(function (a, b) { return (bo(a.x) - bo(b.x)) || (a.n - b.n); }).map(function (o) { return o.x; });
   }
-  M.shown = board; M.also = also;
   var liveN = board.filter(function (e) { return e.phase === 'live'; }).length;
+  // v7.122.0: nothing on the board has started and something is still to come — the marquee
+  var mq = board.length > 0 && !liveN && board.some(function (e) { return e.phase === 'pre'; });
+  if (mq) board = board.filter(function (e) { return e.phase === 'pre'; }).concat(board.filter(function (e) { return e.phase !== 'pre'; }));
+  var next = M.alsoKind === 'next';
+  M.shown = board; M.also = also; M.mq = mq;
   var lv = _mv$('mv-live');
   if (lv) { lv.style.display = liveN ? '' : 'none'; lv.innerHTML = '<i></i>' + liveN + ' LIVE'; }
   if (!board.length) M.edit = false;
@@ -614,24 +721,28 @@ function _mvRender() {
   if (eb) { eb.style.display = board.length ? '' : 'none'; eb.textContent = M.edit ? 'Done' : 'Edit'; eb.setAttribute('aria-pressed', M.edit ? 'true' : 'false'); }
   body.classList.toggle('mv-editing', !!M.edit);
   var h = '';
-  if (board.length) {
+  if (mq) {
+    h += _mvMqHeadHtml(board) +
+      '<div class="mv-grid mvq n' + board.length + '">' + board.map(function (e, i) { return _mvMqTileHtml(e, i, i === 0); }).join('') + '</div>';
+  }
+  else if (board.length) {
     h += '<div class="mv-grid r' + Math.ceil(board.length / 2) + '">' + board.map(_mvTileHtml).join('') + '</div>';
     if (!M.edit && !_mvSwiped()) h += '<div class="mv-tip">Swipe a game away to move it off the board</div>';
   }
   else if (!loaded) h += '<div class="mv-empty"><b>Loading today’s games…</b></div>';
   else if (!also.length) h += '<div class="mv-empty"><b>Nothing’s live right now</b><span>When games are on, up to six of them show here side by side.</span><button class="mv-cta" onclick="multiTodaysGames()">Today’s games</button></div>';
-  else h += '<div class="mv-empty"><b>Your board’s empty</b><span>Add a live game from the list below.</span></div>';
+  else h += '<div class="mv-empty"><b>Your board’s empty</b><span>' + (next ? 'Add a game from the list below.' : 'Add a live game from the list below.') + '</span></div>';
   if (also.length) {
     // v7.104.0: a rail of cards — swipe one up onto the board (or tap +)
     var full = board.length >= MV_MAX;
-    h += '<div class="mv-sec"><div class="mv-lab">ALSO LIVE<small>' + (full ? 'The board holds six. Swipe one off to make room.' : 'Swipe a game up onto the board') + '</small></div>' +
+    h += '<div class="mv-sec"><div class="mv-lab">' + (next ? (_mvEvening(also[0].g) ? 'LATER TONIGHT' : 'LATER TODAY') : 'ALSO LIVE') + '<small>' + (full ? 'The board holds six. Swipe one off to make room.' : 'Swipe a game up onto the board') + '</small></div>' +
       '<div class="mv-rail scroll-bare' + (full ? ' full' : '') + '">' +
       also.map(function (x, i) {
         var g = x.g, ca = _mvLook(x.sport, g.away, g.awayAbbr, g.awayColor, g.awayAlt), ch = _mvLook(x.sport, g.home, g.homeAbbr, g.homeColor, g.homeAlt);
         var sc = g.awayScore != null && g.homeScore != null, lo = function (a, b) { return sc && Number(a) < Number(b) ? ' lo' : ''; };
         var row = function (c, s, l) { return '<span class="mvb' + l + '" style="--tc:' + _mvBand(c) + '"><span class="ab">' + _mvEsc(c.abbr) + '</span><span class="sc">' + (sc ? _mvEsc(s) : '') + '</span></span>'; };
         return '<div class="mv-ac" data-i="' + i + '" data-k="' + _mvEsc(_mvKey(x.sport, g.gamePk)) + '"><span class="mv-bands">' + row(ca, g.awayScore, lo(g.awayScore, g.homeScore)) + row(ch, g.homeScore, lo(g.homeScore, g.awayScore)) + '</span>' +
-          '<span class="mv-ac-ft"><span class="lg">' + _mvEsc(_mvLeague(x.sport)) + '</span><span class="st">' + _mvEsc(_mvStatus(x.sport, g, 'live')) + '</span>' +
+          '<span class="mv-ac-ft"><span class="lg">' + _mvEsc(_mvLeague(x.sport)) + '</span><span class="st' + (next ? ' pre' : '') + '">' + _mvEsc(_mvStatus(x.sport, g, next ? 'pre' : 'live')) + '</span>' +
           (full ? '' : '<button class="mv-ac-add" onclick="multiAdd(' + i + ')" aria-label="Add ' + _mvEsc((g.away || '') + ' at ' + (g.home || '')) + ' to the board"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="8" y1="2.5" x2="8" y2="13.5"/><line x1="2.5" y1="8" x2="13.5" y2="8"/></svg></button>') +
           '</span></div>';
       }).join('') + '</div></div>';
@@ -709,7 +820,7 @@ function multiToggleEdit() {
 // the finger, above everything; on release it springs to the game's new
 // home, its team bands and scores growing or shrinking to fit on the way,
 // while everything else on the screen glides to make room.
-var MV_FLY_MS = 560, MV_TOSS_AT = 110, MV_LIFT_AT = 90;
+var MV_FLY_MS = 560, MV_TOSS_AT = 110, MV_LIFT_AT = 90, MV_PROMO_AT = 56;
 var MV_PILL = '<span class="mv-bp" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M6 13l6 6 6-6"/></svg>BENCHED</span>';
 function _mvCalm() { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } }
 function _mvElFor(sel, key) {
@@ -885,6 +996,26 @@ function multiAdd(i, f) {
   _mvSettle(key, '.mv-tile', 'tile', f, before);
 }
 
+// v7.122.0: on the marquee, a row swiped up takes the top spot. From then on
+// the board is yours (it stops filling itself), like any other change to it.
+function multiPromote(i, f) {
+  var M = window._mv, st = _mvState(), e = M.shown[i];
+  var key = e ? _mvKey(e.sport, e.gamePk) : '', at = -1;
+  st.ids.forEach(function (p, j) { if (_mvKey(p.sport, p.gamePk) === key) at = j; });
+  if (!e || at < 0) { if (f && f.remove) f.remove(); return; }
+  var before = _mvRects();
+  st.ids.unshift(st.ids.splice(at, 1)[0]);
+  st.ids.forEach(function (p) { delete p.soft; });
+  st.auto = false; st.day = _mvToday();
+  try { localStorage.setItem(MV_SWIPED_KEY, '1'); } catch (x) {}
+  _mvToastHide();
+  _mvSave();
+  if (f && f.classList) { f.classList.remove('mq-row'); f.classList.add('mq-hero'); }
+  M.hold = false;
+  _mvRender();
+  _mvSettle(key, '.mv-tile', 'tile', f, before);
+}
+
 // ── swiping (v7.104.2). The board fits the screen now, so nothing on it
 // scrolls: put a finger on a tile and it comes up and goes wherever you take
 // it — any direction; far enough, or a quick flick, and it moves down to
@@ -947,7 +1078,8 @@ function _mvGesture(body, target, x, y) {
   // grab a tile near its top and it leans one way, near its bottom the other
   var lean = -2 * ((y - r0.top) / (r0.height || 1) - .5);
   if (Math.abs(lean) < .4) lean = lean < 0 ? -.4 : .4;
-  var d = { el: el, tile: !!tile, i: Number(el.getAttribute('data-i')), x0: x, y0: y, on: false, dead: false, dx: 0, dy: 0, lx: x, ly: y, lt: Date.now(), vx: 0, vy: 0, f: null, armed: false, lean: lean };
+  var hero = body.querySelector('.mq-hero');
+  var d = { el: el, tile: !!tile, row: !!(tile && tile.classList.contains('mq-row')), promo: false, i: Number(el.getAttribute('data-i')), x0: x, y0: y, on: false, dead: false, dx: 0, dy: 0, lx: x, ly: y, lt: Date.now(), vx: 0, vy: 0, f: null, armed: false, lean: lean };
   var full = _mvState().ids.length >= MV_MAX;
   var grid = body.querySelector('.mv-grid');
   var arm = function (on) {
@@ -956,7 +1088,7 @@ function _mvGesture(body, target, x, y) {
     d.f.classList.toggle('armed', on);
     if (d.tile) _mvRailSlot(body, on); else _mvGridSlot(body, on);
   };
-  var stop = function () { d.dead = true; if (M.g === d) M.g = null; M.drag = false; };
+  var stop = function () { d.dead = true; if (M.g === d) M.g = null; M.drag = false; if (hero) hero.classList.remove('mq-target'); };
   var back = function () {
     if (grid) grid.classList.remove('mv-focus');
     _mvSlotOff(body);
@@ -986,8 +1118,12 @@ function _mvGesture(body, target, x, y) {
       f.style.transform = 'translate(' + d.dx + 'px,' + d.dy + 'px) rotate(' + (d.dx * .05 * d.lean).toFixed(2) + 'deg) scale(' + (1 - .12 * p).toFixed(3) + ')';
       var inn = f.querySelector('.mv-in'), pill = f.querySelector('.mv-bp');
       if (inn) inn.style.opacity = (1 - .85 * p).toFixed(2);
-      if (pill) pill.style.opacity = Math.max(0, (p - .25) / .75).toFixed(2);
-      arm(dist >= MV_TOSS_AT);
+      // v7.122.0: a marquee row going up is headed for the top spot, not off the board
+      var upw = d.row && d.dy < 0 && -d.dy > Math.abs(d.dx) * 1.2;
+      d.promo = upw && -d.dy >= MV_PROMO_AT;
+      if (hero) hero.classList.toggle('mq-target', d.promo);
+      if (upw) { if (pill) pill.style.opacity = '0'; if (inn) inn.style.opacity = '1'; arm(false); }
+      else { if (pill) pill.style.opacity = Math.max(0, (p - .25) / .75).toFixed(2); arm(dist >= MV_TOSS_AT); }
     } else {
       var k = full ? .3 : 1, tx = d.dx * k, ty = Math.min(0, d.dy) * k;
       p = Math.min(1, -ty / 120);
@@ -999,13 +1135,17 @@ function _mvGesture(body, target, x, y) {
   };
   d.up = function () {
     if (d.dead) return;
-    var was = d.on;
+    var was = d.on, promo = d.promo;
     stop();
     if (!was) return;
     M.noClick = Date.now();
     if (Date.now() - d.lt > 90) { d.vx = 0; d.vy = 0; } // held still before letting go: no flick
     if (d.tile) {
       var dist = Math.sqrt(d.dx * d.dx + d.dy * d.dy), sp = Math.sqrt(d.vx * d.vx + d.vy * d.vy);
+      if (d.row && d.dy < 0 && -d.dy > Math.abs(d.dx) * 1.2) {
+        if (promo || (d.vy < -.6 && -d.dy > 24)) { multiPromote(d.i, d.f); return; }
+        back(); return;
+      }
       if (dist >= MV_TOSS_AT || (sp > .6 && dist > 24 && d.vx * d.dx + d.vy * d.dy > 0)) {
         try { localStorage.setItem(MV_SWIPED_KEY, '1'); } catch (x) {}
         multiRemove(d.i, d.f);
