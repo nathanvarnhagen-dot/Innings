@@ -1,4 +1,4 @@
-window.INNINGS_BUILD = 'v7.118.0-final-top-performers';
+window.INNINGS_BUILD = 'v7.119.0-rail-catch';
 console.log('%cInnings build ' + window.INNINGS_BUILD + ' loaded ' + new Date().toISOString(), 'color:#6B63B5;font-weight:700');
 document.addEventListener('DOMContentLoaded', function(){
   var t = document.getElementById('build-stamp');
