@@ -21,7 +21,8 @@ function _fbbPossHtml(m) {
   var ap = Math.round(a / (a + h) * 100), hp = 100 - ap;
   var ac = m.away.colors.accent || m.away.colors.bg, hc = m.home.colors.accent || m.home.colors.bg;
   return '<div class="fbb-poss" role="img" aria-label="Time of possession: ' + _escapeHtml(m.away.abbr) + ' ' + _escapeHtml(row[1]) + ', ' + _escapeHtml(m.home.abbr) + ' ' + _escapeHtml(row[2]) + '">' +
-    '<b style="color:' + ac + '">' + ap + '%</b><div class="bar"><i style="width:' + ap + '%;background:' + ac + '"></i><i style="width:' + hp + '%;background:' + hc + '"></i></div><b style="color:' + hc + '">' + hp + '%</b></div>';
+    // v7.124.1: labeled — two bare percentages read like win probability, which now sits right above
+    '<b style="color:' + ac + '">' + ap + '%</b><div class="mid"><span class="cap">Time of possession</span><div class="bar"><i style="width:' + ap + '%;background:' + ac + '"></i><i style="width:' + hp + '%;background:' + hc + '"></i></div></div><b style="color:' + hc + '">' + hp + '%</b></div>';
 }
 // Down & distance in the middle, the football on the side with the ball,
 // where the ball is on the other side
