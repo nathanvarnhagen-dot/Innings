@@ -166,6 +166,18 @@
   // Next bigger build: add an entry at the TOP of WHATS_NEW.
   var WHATS_NEW = [
     {
+      id: 'v7.124.0', at: '2026-12-17T18:45:00-08:00',
+      title: 'Football: who’s winning, and by how much',
+      sub: 'Win probability on every live football game, plus the line and who’s out.',
+      items: function () {
+        return [
+          { icon: 'bars', title: 'Win probability, under each badge', body: 'During a live football game, each team’s chance to win sits under its badge in the score bar. It’s ESPN’s number; if ESPN doesn’t have one, Innings works out its own and marks it with a ~.' },
+          { icon: 'history', title: 'Tap it for the chart', body: 'The whole game so far as one line, with a dot on every scoring play. Tap a dot to see what that play did to the number.' },
+          { icon: 'help', title: 'Before kickoff', body: 'A new card high on the pregame page: who’s favored and by how much, the total, and who isn’t playing, hurt players first. Once the game starts it drops to the bottom of the Cheat Sheet as one row you can open.' }
+        ];
+      }
+    },
+    {
       id: 'v7.123.0', at: '2026-12-15T15:20:00-08:00',
       title: 'Teams, by division',
       sub: 'The Teams screen in every sport, in team colors with records.',

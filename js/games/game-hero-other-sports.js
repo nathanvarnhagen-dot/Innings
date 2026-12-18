@@ -376,6 +376,9 @@ function _gxPreHtml(m, st) {
       '<span id="gh-countdown" class="gh-num" style="font-size:24px;line-height:1.15">' + _escapeHtml(cd) + '</span></div>';
   }
 
+  // v7.124.0: football — the line and who isn't playing (js/games/football-winprob.js)
+  if (m.sport === 'football' && typeof _fbkHtml === 'function') { try { h += _fbkHtml(m, 'pre'); } catch (e) { console.error('[before kickoff]', e); } }
+
   if (m.keyPlayers && (m.keyPlayers.a || m.keyPlayers.h)) {
     var kp = m.keyPlayers;
     var cell = function (p, side, right, cls, delay) {
@@ -516,8 +519,13 @@ function _gxLiveHtml(m, st) {
   var side = function (t, isRight, flash) {
     var other = t === m.away ? m.home : m.away;
     var trailing = t.score != null && other.score != null && other.score > t.score;
+    // v7.124.0: football — win probability under each badge (js/games/football-winprob.js)
+    var wpChip = '';
+    if (m.sport === 'football' && typeof _fbwpChipHtml === 'function') { try { wpChip = _fbwpChipHtml(m, t === m.away ? 'a' : 'h'); } catch (e) { console.error('[win probability]', e); wpChip = ''; } }
     return '<div style="display:flex;align-items:center;gap:10px;min-width:0;' + (isRight ? 'flex-direction:row-reverse' : '') + '">' +
+      (wpChip ? '<div class="fbwp-col">' : '') +
       '<div class="gh-badge gh-sb-badge' + (String(t.abbr).length > 3 ? ' gh-ab4' : '') + (_tmTapAttrs(m.league, t.id, t.name) ? ' tm-tap' : '') + '"' + _tmTapAttrs(m.league, t.id, t.name) + ' style="background:' + t.colors.bg + ';color:' + t.colors.fg + '">' + _escapeHtml(t.abbr) + '</div>' +
+      (wpChip ? wpChip + '</div>' : '') +
       '<div style="display:flex;flex-direction:column;min-width:0;' + (isRight ? 'align-items:flex-end' : '') + '">' +
         '<span class="gh-sub gh-sb-name">' + (m.league === 'cbb' && t.rank && typeof _cbbRk === 'function' ? _cbbRk(t.rank) : '') + _escapeHtml(t.short || '') + '</span>' + // v7.91.0: poll rank
         '<span class="gh-num gh-sb-score' + ((m.away.score >= 100 || m.home.score >= 100) ? ' gh-sb3' : '') + '" style="color:' + (trailing ? '#C4BFE8' : '#fff') + '"><span class="' + (flash ? 'gh-flash' : '') + '">' + (t.score != null ? t.score : '–') + '</span></span>' +
@@ -945,6 +953,8 @@ function _gxDetailHtml(m) {
       if (typeof _fbgHtml === 'function') { try { glance = _fbgHtml(m); } catch (e) { console.error('[football glance]', e); glance = ''; } }
       if (glance) out += glance;
       else if (m.leaders && m.leaders.length) out += _gxCard('Leaders', '', _gxLeaderCompareHtml(m, m.leaders.map(function (l) { return { label: l.label, a: l.a && Object.assign({}, l.a, { value: null }), h: l.h && Object.assign({}, l.h, { value: null }) }; }), .5), .5);
+      // v7.124.0: the Before kickoff card drops to the bottom, collapsed
+      if (typeof _fbkHtml === 'function') { try { out += _fbkHtml(m, 'live'); } catch (e) { console.error('[before kickoff]', e); } }
     } else if (m.sport === 'basketball') {
       if (m.leaders && m.leaders.length) out += _gxCard('Leaders', '', _gxLeaderCompareHtml(m, m.leaders, .5) + (m.teamStats.length ? '<div style="margin-top:10px">' + _gxStatBarsHtml(m, m.teamStats, .6) + '</div>' : ''), .4);
       out += _gxFeedHtml(m);

@@ -2088,6 +2088,89 @@ function _scBox(data) {
   return out;
 }
 
+// ── v7.124.0: football win probability, the line, who's out ─────────────
+// ESPN's summary carries one win probability per play (home team's share,
+// 0–1). Sent thinned to ~150 points as the home team's percentage, with the
+// quarter each point falls in and where each scoring play sits on the line
+// (and what it did to the number).
+function _fbWpHist(data) {
+  var wp = data.winprobability || [];
+  if (!wp.length) return null;
+  var per = {};
+  var dr = data.drives || {};
+  (dr.previous || []).concat(dr.current ? [dr.current] : []).forEach(function (d) {
+    ((d && d.plays) || []).forEach(function (p) { if (p && p.id != null) per[String(p.id)] = _num(p.period && p.period.number); });
+  });
+  var scoring = {};
+  (data.scoringPlays || []).forEach(function (p) { if (p && p.id != null) scoring[String(p.id)] = true; });
+  var pts = [], q = 1;
+  wp.forEach(function (w) {
+    var v = Number(w && w.homeWinPercentage);
+    if (!isFinite(v)) return;
+    if (v <= 1) v *= 100;
+    var id = w.playId != null ? String(w.playId) : '';
+    if (per[id]) q = per[id];
+    pts.push({ v: Math.max(0, Math.min(100, Math.round(v * 10) / 10)), id: id, q: q });
+  });
+  if (!pts.length) return null;
+  var step = Math.max(1, Math.ceil(pts.length / 150));
+  var v = [], qs = [], s = [], marked = {};
+  pts.forEach(function (p, i) {
+    var isScore = !!scoring[p.id];
+    if (!(i % step === 0 || i === pts.length - 1 || isScore)) return;
+    if (isScore && !marked[p.id]) { marked[p.id] = true; s.push({ id: p.id, i: v.length, from: i > 0 ? pts[i - 1].v : p.v, to: p.v }); }
+    v.push(p.v); qs.push(p.q);
+  });
+  return { v: v, q: qs, s: s };
+}
+// The betting line from ESPN's pick center: who is favored, by how much,
+// and the total. Favorite and total only; no prices, no sportsbook.
+function _fbLine(data) {
+  var pc = (data.pickcenter || [])[0];
+  if (!pc) return null;
+  var det = String(pc.details || '').trim();
+  var mm = det.match(/^([A-Za-z&]{1,5})\s*([+-]?\d+(?:\.\d+)?)$/);
+  var even = /^(even|pk|pick)/i.test(det);
+  var total = _num(pc.overUnder);
+  var fav = null, by = null;
+  if (mm && Number(mm[2]) !== 0) { fav = mm[1].toUpperCase(); by = Math.abs(Number(mm[2])); }
+  else if (mm) even = true;
+  if (!fav && !even && total == null) return null;
+  return { fav: fav, by: by, even: even, total: total };
+}
+// Who isn't playing: each side's out / inactive / doubtful / questionable
+// players from ESPN's injury list (long-term lists like injured reserve are
+// left off). hurt = there's an injury behind it; otherwise it reads as a
+// healthy scratch. Hurt players first.
+function _fbOuts(data, away, home) {
+  var out = { a: [], h: [] }, seen = false;
+  (data.injuries || []).forEach(function (t) {
+    var id = t && t.team && String(t.team.id);
+    var k = id === String(home.id) ? 'h' : (id === String(away.id) ? 'a' : null);
+    if (!k) return;
+    seen = true;
+    (t.injuries || []).forEach(function (j) {
+      var st = String((j && (j.status || (j.type && j.type.description))) || '');
+      if (!/out|inactive|doubtful|questionable|suspen/i.test(st) || /reserve|\bIR\b|pup|nfi|practice squad/i.test(st)) return;
+      var a = j.athlete || {};
+      var name = a.displayName || a.fullName;
+      if (!name) return;
+      var d = j.details || {};
+      var why = [d.type, d.detail].filter(function (x) { return x && !/not specified|undisclosed/i.test(String(x)); }).join(' · ') || null;
+      var scratch = !why || /coach|decision|personal|rest\b|not injury/i.test(why);
+      out[k].push({ name: name, id: a.id != null ? String(a.id) : '', pos: (a.position && a.position.abbreviation) || null,
+        status: st, why: scratch ? null : why, hurt: !scratch });
+    });
+  });
+  if (!seen) return null;
+  ['a', 'h'].forEach(function (k) {
+    var rank = function (p) { return (p.hurt ? 0 : 2) + (/questionable|doubtful/i.test(p.status) ? 1 : 0); };
+    out[k] = out[k].map(function (p, i) { return { p: p, i: i }; }).sort(function (x, y) { return rank(x.p) - rank(y.p) || x.i - y.i; }).map(function (x) { return x.p; });
+    out[k] = out[k].slice(0, 16);
+  });
+  return out;
+}
+
 function summarizeGamecast(data, league, eventId, wantAllPlays) {
   var sport = _gcSport(league);
   var header = data.header || {};
@@ -2145,6 +2228,11 @@ function summarizeGamecast(data, league, eventId, wantAllPlays) {
       if (wantAllPlays) model.allDrives = _fbAllDrives(data, home.id);
       boxById = _fbBox(data);
       try { model.glance = _fbGlance(data, away, home); } catch (e) { model.glance = null; } // v7.34.0
+      // v7.124.0: win probability (ESPN's, with the history for the chart), the
+      // betting line and who isn't playing. Each fails soft to null.
+      try { model.wpHist = _fbWpHist(data); model.wp = model.wpHist && model.wpHist.v.length ? model.wpHist.v[model.wpHist.v.length - 1] : null; } catch (e) { model.wpHist = null; model.wp = null; }
+      try { model.line = _fbLine(data); } catch (e) { model.line = null; }
+      try { model.outs = _fbOuts(data, away, home); } catch (e) { model.outs = null; }
     } else if (sport === 'basketball') {
       var bb = _bbAnalyze(data, away, home, league);
       model.reg = _bbRules(league, data).reg; // v7.91.0: 2 (halves) or 4 (quarters)

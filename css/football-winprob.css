@@ -1,0 +1,72 @@
+/* ═══ FOOTBALL — WIN PROBABILITY + BEFORE KICKOFF (v7.124.0) — js/games/football-winprob.js ═══
+   A chip under each badge in the live score bar, the chart sheet it opens,
+   and the Before kickoff card (the line + who isn't playing). */
+
+/* the chip under each badge */
+.fbwp-col{display:flex;flex-direction:column;align-items:center;gap:5px;flex-shrink:0}
+.fbwp-chip{position:relative;margin:0;padding:1px 7px;min-width:40px;border-radius:7px;border:1px solid rgba(168,159,232,.5);background:rgba(13,8,32,.5);font-family:'Barlow Condensed',sans-serif;font-size:15px;font-weight:700;line-height:1.25;letter-spacing:.02em;font-variant-numeric:tabular-nums;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.fbwp-chip::after{content:'';position:absolute;inset:-10px -8px}
+.fbwp-chip:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.gh-m-compact .fbwp-chip{font-size:13px;min-width:34px;padding:0 5px}
+
+/* the sheet */
+.fbwp-ov{position:fixed;inset:0;z-index:9100;display:flex;align-items:flex-end;justify-content:center;background:rgba(5,3,15,.62);animation:fbwpFade .2s ease-out both}
+.fbwp-sh{width:100%;max-width:520px;max-height:88vh;overflow-y:auto;-webkit-overflow-scrolling:touch;box-sizing:border-box;padding:10px 16px calc(18px + env(safe-area-inset-bottom));border-radius:24px 24px 0 0;background:#1A1640;border:1px solid rgba(168,159,232,.22);border-bottom:0;color:#fff;display:flex;flex-direction:column;gap:12px;animation:fbwpUp .28s cubic-bezier(.22,1,.36,1) both}
+@keyframes fbwpFade{from{opacity:0}}
+@keyframes fbwpUp{from{transform:translateY(100%)}}
+.fbwp-grab{align-self:center;width:40px;height:5px;border-radius:3px;background:rgba(255,255,255,.25)}
+.fbwp-hd{display:flex;justify-content:space-between;align-items:center}
+.fbwp-hd .t,.fbk-ey{font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:14px;letter-spacing:.2em;text-transform:uppercase;color:#B3ACE0}
+.fbwp-x{margin:0;padding:12px 0 12px 16px;border:0;background:none;color:#C7C0E8;font-family:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.fbwp-now{display:flex;justify-content:space-between;align-items:baseline}
+.fbwp-now .n{font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:46px;line-height:1;font-variant-numeric:tabular-nums}
+.fbwp-now .n.dim{color:#B9B3E6}
+.fbwp-now small{font-size:14px;letter-spacing:.14em;margin:0 8px}
+.fbwp-bar{display:flex;gap:3px;height:6px}
+.fbwp-bar i{display:block;border-radius:3px;min-width:6px}
+.fbwp-chartcard{display:flex;flex-direction:column;gap:6px;padding:16px;border-radius:20px;background:rgba(61,53,128,.24);border:1px solid rgba(168,159,232,.2)}
+.fbwp-chart{position:relative;height:150px}
+.fbwp-chart svg{display:block;width:100%;height:100%;overflow:visible}
+.fbwp-side{position:absolute;left:0;font-size:11px;font-weight:800;letter-spacing:.06em;pointer-events:none}
+.fbwp-side.top{top:0}
+.fbwp-side.bot{bottom:0}
+.fbwp-dot{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;padding:0;border:0;background:transparent;display:flex;align-items:center;justify-content:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.fbwp-dot i{display:block;width:12px;height:12px;border-radius:50%;border:2.5px solid;box-sizing:border-box}
+.fbwp-dot.on i{width:18px;height:18px}
+.fbwp-dot:focus-visible i{outline:2px solid #fff;outline-offset:2px}
+.fbwp-q{position:relative;height:16px;font-size:11px;color:#B9B3E6}
+.fbwp-q span{position:absolute;top:0;text-align:center;white-space:nowrap}
+.fbwp-play{display:flex;flex-direction:column;gap:8px;padding:14px 16px;border-radius:20px;background:rgba(61,53,128,.34);border:1px solid rgba(168,159,232,.3)}
+.fbwp-play .r{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.fbwp-tag,.fbk-tag{display:inline-flex;align-items:center;height:20px;padding:0 7px;border-radius:6px;font-size:10.5px;font-weight:800;letter-spacing:.06em;flex-shrink:0}
+.fbwp-play .when{font-size:12px;color:#B9B3E6;text-align:right}
+.fbwp-play .head{font-size:16px;font-weight:700}
+.fbwp-play .sw{display:flex;align-items:baseline;gap:10px}
+.fbwp-play .sw b{font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:28px;line-height:1;font-variant-numeric:tabular-nums}
+.fbwp-play .sw em{font-style:normal;font-size:14px;font-weight:700}
+.fbwp-hint,.fbwp-src,.fbwp-none{font-size:12px;color:#B9B3E6;text-align:center}
+.fbwp-none{padding:22px 12px;border-radius:20px;background:rgba(61,53,128,.24);border:1px solid rgba(168,159,232,.2)}
+
+/* Before kickoff */
+.fbk{display:flex;flex-direction:column;padding:12px 16px 4px;border-radius:20px;background:rgba(61,53,128,.24);border:1px solid rgba(168,159,232,.2);color:#fff}
+.fbk-hd{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:28px;padding-bottom:6px}
+.fbk-live.gh-card{padding:4px 16px}
+.fbk-live .fbk-ey{font-size:12px;letter-spacing:.08em;white-space:nowrap;flex-shrink:0}
+.fbk-live .fbk-hd{width:100%;min-height:48px;margin:0;padding:0;border:0;background:none;color:#fff;font-family:inherit;text-align:left;cursor:pointer}
+.fbk-sum{flex:1;min-width:0;text-align:right;font-size:13px;color:#D9D4FA;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fbk [data-chev]{flex-shrink:0;transition:transform .18s ease}
+.fbk-body{padding-bottom:4px}
+.fbk-row{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;margin:0;padding:6px 0;box-sizing:border-box;border:0;border-top:1px solid rgba(255,255,255,.07);background:none;color:#fff;font-family:inherit;text-align:left}
+.fbk-row.tap{cursor:pointer}
+.fbk-row .k{font-size:10.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#B9B3E6;flex-shrink:0}
+.fbk-row .v{flex:1;min-width:0;text-align:right;font-size:13px;line-height:1.35;color:#D9D4FA}
+.fbk-row:focus-visible,.fbk-live .fbk-hd:focus-visible,.fbk-p:focus-visible{outline:2px solid #A89FE8;outline-offset:2px;border-radius:8px}
+.fbk-list{flex-direction:column;padding:0 0 6px 2px}
+.fbk-p{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:44px;cursor:pointer}
+.fbk-p .nm{min-width:0;display:flex;align-items:baseline;gap:6px}
+.fbk-p .nm b{font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-decoration:underline;text-decoration-color:rgba(255,255,255,.3);text-underline-offset:3px}
+.fbk-p .nm small{font-size:12px;color:#B9B3E6;flex-shrink:0}
+.fbk-p .why{font-size:12px;color:#B9B3E6;text-align:right;flex-shrink:0;max-width:52%}
+.fbk-p .why.hurt{font-weight:700;color:#FFB3AA}
+
+@media (prefers-reduced-motion: reduce){.fbwp-ov,.fbwp-sh{animation:none}.fbk [data-chev]{transition:none}}
