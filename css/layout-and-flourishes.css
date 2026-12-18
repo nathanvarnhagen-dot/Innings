@@ -281,6 +281,9 @@
    re-render with, so nothing replays every 15 seconds. */
 .gh-sb-score{font-size:52px;line-height:.95;display:block}
 .gh-sb-badge{width:42px;height:42px;font-size:14px}
+/* v7.125.0: the team's record under its badge in every live score bar (football's win % chip sits under it) */
+.gh-sb-col{display:flex;flex-direction:column;align-items:center;gap:4px;flex-shrink:0}
+.gh-sb-rec{font-size:11.5px;font-weight:700;line-height:1;color:#D9D4FA;font-variant-numeric:tabular-nums;white-space:nowrap}
 .gh-sb-name{max-height:18px;overflow:hidden;white-space:nowrap}
 .gh-strip{max-height:280px;overflow:hidden}
 .gh-mini{display:flex;align-items:center;gap:6px;overflow:hidden;max-height:0;opacity:0}

@@ -522,10 +522,12 @@ function _gxLiveHtml(m, st) {
     // v7.124.0: football — win probability under each badge (js/games/football-winprob.js)
     var wpChip = '';
     if (m.sport === 'football' && typeof _fbwpChipHtml === 'function') { try { wpChip = _fbwpChipHtml(m, t === m.away ? 'a' : 'h'); } catch (e) { console.error('[win probability]', e); wpChip = ''; } }
+    var rec = typeof _ghRecText === 'function' ? _ghRecText(t.record) : '';
     return '<div style="display:flex;align-items:center;gap:10px;min-width:0;' + (isRight ? 'flex-direction:row-reverse' : '') + '">' +
-      (wpChip ? '<div class="fbwp-col">' : '') +
+      (wpChip || rec ? '<div class="gh-sb-col">' : '') +
       '<div class="gh-badge gh-sb-badge' + (String(t.abbr).length > 3 ? ' gh-ab4' : '') + (_tmTapAttrs(m.league, t.id, t.name) ? ' tm-tap' : '') + '"' + _tmTapAttrs(m.league, t.id, t.name) + ' style="background:' + t.colors.bg + ';color:' + t.colors.fg + '">' + _escapeHtml(t.abbr) + '</div>' +
-      (wpChip ? wpChip + '</div>' : '') +
+      (rec ? '<span class="gh-sb-rec">' + _escapeHtml(rec) + '</span>' : '') + // v7.125.0: the team's record under its badge, every sport
+      (wpChip || rec ? wpChip + '</div>' : '') +
       '<div style="display:flex;flex-direction:column;min-width:0;' + (isRight ? 'align-items:flex-end' : '') + '">' +
         '<span class="gh-sub gh-sb-name">' + (m.league === 'cbb' && t.rank && typeof _cbbRk === 'function' ? _cbbRk(t.rank) : '') + _escapeHtml(t.short || '') + '</span>' + // v7.91.0: poll rank
         '<span class="gh-num gh-sb-score' + ((m.away.score >= 100 || m.home.score >= 100) ? ' gh-sb3' : '') + '" style="color:' + (trailing ? '#C4BFE8' : '#fff') + '"><span class="' + (flash ? 'gh-flash' : '') + '">' + (t.score != null ? t.score : '–') + '</span></span>' +

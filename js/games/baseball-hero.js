@@ -139,6 +139,12 @@ function _ghTeamColors(abbr) {
   var c = GH_MLB_COLORS[String(abbr || '').toUpperCase()];
   return c ? { bg: c[0], fg: c[1], accent: c[2] } : { bg: '#3D3580', fg: '#fff', accent: '#A89FE8' };
 }
+// v7.125.0: a team's record as "12-1", whether the feed sends text or { w, l }
+function _ghRecText(r) {
+  if (r == null || r === '') return '';
+  if (typeof r === 'object') return r.w != null && r.l != null ? r.w + '-' + r.l + (r.t ? '-' + r.t : '') : '';
+  return String(r);
+}
 function _ghHexAlpha(hex, a) {
   var h = String(hex || '').replace('#', '');
   if (h.length !== 6) return 'rgba(168,159,232,' + a + ')';
@@ -865,6 +871,8 @@ function _ghLiveHtml(m, st) {
     var trailing = t.score != null && (t === m.away ? m.home.score : m.away.score) > t.score;
     var tapA = _tmTapAttrs('mlb', t.id, t.name);
     var badge = '<div class="gh-badge gh-sb-badge' + (tapA ? ' tm-tap' : '') + '"' + tapA + ' style="background:' + t.colors.bg + ';color:' + t.colors.fg + '">' + _escapeHtml(t.abbr) + '</div>';
+    var rec = _ghRecText(t.record); // v7.125.0: the team's record under its badge
+    if (rec) badge = '<div class="gh-sb-col">' + badge + '<span class="gh-sb-rec">' + _escapeHtml(rec) + '</span></div>';
     return '<div style="display:flex;align-items:center;gap:10px;min-width:0;' + (isRight ? 'flex-direction:row-reverse' : '') + '">' + badge +
       '<div style="display:flex;flex-direction:column;min-width:0;' + (isRight ? 'align-items:flex-end' : '') + '">' +
         '<span class="gh-sub gh-sb-name">' + _escapeHtml(t.short) + '</span>' +
