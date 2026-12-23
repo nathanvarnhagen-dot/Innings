@@ -43,6 +43,10 @@
 // glove, a ball along the grass) — then the pile slides in. College
 // football and basketball wear a graduation cap on their own ball, in the
 // bar and in the air. Reduced motion skips the pass.
+// v7.125.1 — This week keeps the sports: tap a sport in the bar while on
+// This week and the pile is that sport's games for the next seven days
+// (it used to drop you back to today). Tap it again, or one of your
+// teams, for your teams' week.
 
 (function () {
   if (!window.INNINGS_GLASS) return;
@@ -84,9 +88,9 @@
   var railEl = wrap.children[0], phdEl = wrap.children[1], head = wrap.children[2], deck = wrap.children[3], rowsEl = wrap.children[4];
 
   var esc = _glEsc;
-  var S = { day: 0, week: false, dir: 1, f: null, fUser: false, all: [], ids: [], res: null, open: false, order: [], items: {}, els: {}, touched: false, anim: null, busy: 0, swiped: 0,
+  var S = { day: 0, week: false, wf: null, wkSp: {}, wkMine: [], dir: 1, f: null, fUser: false, all: [], ids: [], res: null, open: false, order: [], items: {}, els: {}, touched: false, anim: null, busy: 0, swiped: 0,
     prefs: {}, prefsAt: 0, prefsReady: false, prefsDirty: false, cache: {}, loaded: {}, sig: '' };
-  var MAX = 24, PEEK = 54, FRONT = 316, STRIP = 120;
+  var MAX = 24, WMAX = 60, PEEK = 54, FRONT = 316, STRIP = 120;
   // v7.94.1: the pile sits in from the edges, leaving a gutter on each side to scroll Home with
   var SIDE = 14;
   var EASE = 'cubic-bezier(.22,1,.36,1)';
@@ -445,7 +449,7 @@
     return { tx: (S.week && day !== 0 ? dayAb(day) + ' ' : '') + (tm || 'TBD'), cls: '' };
   }
   function barTeams() {
-    var src = S.week ? S.ids.map(function (id) { return S.items[id]; }) : S.all, seen = {}, out = [];
+    var src = S.week ? S.wkMine : S.all, seen = {}, out = [];
     src.forEach(function (it) {
       if (!it) return;
       [['a', it.g.away, it.ta], ['h', it.g.home, it.th]].forEach(function (t) {
@@ -461,7 +465,7 @@
   function renderRail() {
     if (!S.loaded[S.day]) { railEl.innerHTML = ''; S.railSig = ''; return; }
     var all = S.all, liveOf = function (L) { return L.filter(function (it) { return it.ph === 'live'; }).length; };
-    var mine = S.week || S.f === 'Yours', front = S.order[0];
+    var mine = S.week ? !S.wf : S.f === 'Yours', front = S.order[0];
     var html = barTeams().map(function (t) {
       var on = mine && front === t.id;
       return '<button class="stk-bt' + (on ? ' on' : '') + '" data-id="' + esc(t.id) + '" onclick="stkTeam(this.dataset.id)" aria-pressed="' + on + '" aria-label="' + esc(_glShort(t.nm) + (t.lab.say ? ', ' + t.lab.say : ', ' + t.lab.tx)) + '">' +
@@ -473,9 +477,11 @@
       html += '<button class="stk-bs" onclick="stkMulti()" aria-label="Multi view' + (lvAll ? ', ' + lvAll + ' live' : '') + '"><span class="em">' + GRID + '</span><span class="nm">Multi</span>' + (lvAll ? '<span class="lv">' + lvAll + '</span>' : '') + '</button>';
     }
     GAMES_SPORTS.forEach(function (sp) {
-      var L = pick(all, sp.key); if (!L.length) return;
-      var on = !S.week && sp.key === S.f, lv = liveOf(L);
-      html += '<button class="stk-bs' + (on ? ' on' : '') + '" data-k="' + esc(sp.key) + '" onclick="stkFilter(this.dataset.k)" aria-pressed="' + on + '" aria-label="' + esc(sp.name + ', ' + L.length + (L.length === 1 ? ' game' : ' games') + (lv ? ', ' + lv + ' live' : '')) + '">' +
+      var L = pick(all, sp.key);
+      // This week: a sport stays in the bar if it plays today or one of your teams there plays this week
+      if (!L.length && !(S.week && (S.wf === sp.key || S.wkMine.some(function (it) { return it.sport === sp.key; })))) return;
+      var on = S.week ? sp.key === S.wf : sp.key === S.f, lv = liveOf(L);
+      html += '<button class="stk-bs' + (on ? ' on' : '') + '" data-k="' + esc(sp.key) + '" onclick="stkFilter(this.dataset.k)" aria-pressed="' + on + '" aria-label="' + esc(sp.name + (S.week ? ', this week' : ', ' + L.length + (L.length === 1 ? ' game' : ' games')) + (lv ? ', ' + lv + ' live' : '')) + '">' +
         '<span class="em">' + sportEmo(sp) + '</span><span class="nm">' + esc(lgShort(sp.key)) + '</span>' + (lv ? '<span class="lv">' + lv + '</span>' : '') + '</button>';
     });
     html += '<button class="stk-bs add" onclick="stkAdd()" aria-label="Add a team"><span class="em">' + IC.plus + '</span><span class="nm">Add</span></button>';
@@ -575,7 +581,15 @@
   function resetPile() { clearTimeout(S.t1); clearTimeout(S.t2); S.pend = null; S.order = []; S.sig = ''; S.anim = null; S.busy = 0; }
   window.stkFilter = function (k) {
     aim('[data-k="' + k + '"]');
-    var wasWeek = S.week; S.week = false;
+    if (S.week && k !== 'All' && k !== 'Yours') { // v7.125.1: on This week a sport shows its week, and you stay on the week
+      if (k === S.wf) S.wf = null; // tap the sport you're on to go back to your teams' week
+      else { pass(railEl.querySelector('.on'), barBtn('k', k), k); S.wf = k; if (!sportWeek(k)) loadSportWeek(k); }
+      resetPile(); S.railSig = '';
+      weekIngest();
+      slide();
+      return;
+    }
+    var wasWeek = S.week; S.week = false; S.wf = null;
     if (k === S.f && S.fUser && !wasWeek) { S.f = null; S.fUser = false; } // tap the sport you're on to go back to your games
     else { pass(railEl.querySelector('.on'), barBtn('k', k), k); S.f = k; S.fUser = true; }
     resetPile();
@@ -587,6 +601,7 @@
     aim('[data-id="' + id + '"]');
     pass(railEl.querySelector('.on'), barBtn('id', id), String(id).split(':')[0]);
     if (!S.week && S.f !== 'Yours') { S.f = 'Yours'; S.fUser = true; resetPile(); if (S.res) ingest(S.res); }
+    if (S.week && S.wf) { S.wf = null; resetPile(); S.railSig = ''; weekIngest(); }
     var i = S.order.indexOf(id);
     if (i > 0) { settle(); S.touched = true; S.order = S.order.slice(i).concat(S.order.slice(0, i)); layout(true); }
     slide();
@@ -603,14 +618,16 @@
     if (Date.now() < S.busy) { clearTimeout(S.later); S.later = setTimeout(render, S.busy - Date.now() + 30); return; }
     renderHead();
     renderRail();
-    var sig = (S.week ? 'w' : S.day) + '|' + S.f + '|' + S.order.map(function (id) { return id + JSON.stringify([S.items[id].ph, S.items[id].g.awayScore, S.items[id].g.homeScore, S.items[id].g.statusDetail || S.items[id].g.status, S.items[id].g.inning, S.items[id].g.inningHalf, S.items[id].ta, S.items[id].th, S.items[id].fw.names, S.items[id].fw.mine, S.items[id].g.network, S.items[id].g.sit && S.items[id].g.sit.dd]); }).join('|');
+    var sig = (S.week ? 'w' + (S.wf || '') : S.day) + '|' + S.f + '|' + S.order.map(function (id) { return id + JSON.stringify([S.items[id].ph, S.items[id].g.awayScore, S.items[id].g.homeScore, S.items[id].g.statusDetail || S.items[id].g.status, S.items[id].g.inning, S.items[id].g.inningHalf, S.items[id].ta, S.items[id].th, S.items[id].fw.names, S.items[id].fw.mine, S.items[id].g.network, S.items[id].g.sit && S.items[id].g.sit.dd]); }).join('|');
     if (sig === S.sig && deck.firstChild) { layout(); return; }
     S.sig = sig;
     if (!S.order.length) {
       S.els = {};
       deck.style.height = '';
       var w = relWord(S.day);
-      deck.innerHTML = '<div class="stk-empty">' + (S.week
+      deck.innerHTML = '<div class="stk-empty">' + (S.week && S.wf
+        ? (sportWeek(S.wf) ? '<b>No ' + esc(lgShort(S.wf)) + ' games this week</b><small>Nothing in the next seven days.</small><span class="bt"><button data-k="' + esc(S.wf) + '" onclick="stkFilter(this.dataset.k)">Your teams</button><button onclick="stkDayBtn()">Back to ' + esc(relWord(S.day)) + '</button></span>' : '<small>Loading the week…</small>')
+        : S.week
         ? (S.wkLoaded ? '<b>None of your teams play this week</b><small>Nothing in the next seven days.</small><span class="bt"><button onclick="stkDayBtn()">Back to ' + esc(relWord(S.day)) + '</button><button onclick="stkAdd()">Add a team</button></span>' : '<small>Loading the week…</small>')
         : S.loaded[S.day] && S.f === 'Yours' && S.all.length
         ? '<b>None of your teams play ' + esc(w) + '</b><small>No games for your teams or your friends.</small>' +
@@ -777,32 +794,50 @@
     });
     Promise.all(jobs).then(function (rs) { if (!S.week) return; S.wkRes = rs; S.wkLoaded = true; weekIngest(); });
   }
-  function weekIngest() {
-    var items = {}, list = [];
-    (S.wkRes || []).forEach(function (r) {
+  // v7.125.1: one sport's week — from your teams' week if you follow a team there, else fetched on the tap
+  function sportWeek(k) {
+    if (S.wkSp[k]) return S.wkSp[k];
+    if (S.wkLoaded && mySports().some(function (s) { return s.key === k; })) return (S.wkRes || []).filter(function (r) { return r.sport === k; });
+    return null;
+  }
+  function loadSportWeek(k) {
+    var jobs = [];
+    for (var off = 0; off < 7; off++) (function (o) {
+      jobs.push(weekGames(dateFor(o), k).then(function (games) { return { off: o, sport: k, games: games }; }));
+    })(off);
+    Promise.all(jobs).then(function (rs) { if (!S.week) return; S.wkSp[k] = rs; if (S.wf === k) weekIngest(); });
+  }
+  function weekItems(rows, keep) {
+    var seen = {}, list = [];
+    (rows || []).forEach(function (r) {
       var games = r.games;
       if (r.off === 0 && window._glSched) window._glSched.forEach(function (x) { if (x.sport === r.sport && x.games) games = x.games; }); // today stays live
       allItems([{ sport: r.sport, games: games }], r.off).forEach(function (it) {
         var mine = it.ta === 'fav' || it.ta === 'fol' || it.th === 'fav' || it.th === 'fol';
-        if (!mine || items[it.id]) return;
-        it.off = r.off; items[it.id] = it; list.push(it);
+        if (seen[it.id] || !keep(it, mine)) return;
+        it.off = r.off; seen[it.id] = 1; list.push(it);
       });
     });
-    list.sort(function (a, b) { return (a.off - b.off) || (a.off === 0 ? PHR[a.ph] - PHR[b.ph] : 0) || (a.t - b.t); });
-    var ids = list.slice(0, MAX).map(function (it) { return it.id; });
+    return list.sort(function (a, b) { return (a.off - b.off) || (a.off === 0 ? PHR[a.ph] - PHR[b.ph] : 0) || (a.t - b.t); });
+  }
+  function weekIngest() {
+    S.wkMine = weekItems(S.wkRes, function (it, mine) { return mine; }).slice(0, MAX);
+    var list = S.wkMine;
+    if (S.wf) { var rows = sportWeek(S.wf); list = rows ? weekItems(rows, function (it, mine) { return mine || it.worthy; }).slice(0, WMAX) : []; }
+    var items = {}, ids = list.map(function (it) { items[it.id] = it; return it.id; });
     var keep = S.order.filter(function (id) { return ids.indexOf(id) !== -1; });
     S.items = items; S.ids = ids; S.order = keep.length ? keep.concat(ids.filter(function (id) { return keep.indexOf(id) === -1; })) : ids;
     render();
   }
   window.stkWeek = function () {
     if (S.week) return;
-    S.dir = 1; S.week = true; S.open = false; S.wkLoaded = false; S.wkRes = null; S.items = {}; S.ids = [];
+    S.dir = 1; S.week = true; S.wf = null; S.wkSp = {}; S.wkMine = []; S.open = false; S.wkLoaded = false; S.wkRes = null; S.items = {}; S.ids = [];
     resetPile(); S.railSig = '';
     if (!S.prefsReady) { loadPrefs().then(function () { if (S.week) loadWeek(); }); render(); return; }
     render(); loadWeek(); slide();
   };
   function leaveWeek() {
-    S.week = false; S.wkRes = null; S.items = {}; S.ids = [];
+    S.week = false; S.wf = null; S.wkMine = []; S.wkRes = null; S.items = {}; S.ids = [];
     resetPile(); S.railSig = '';
     if (S.res) ingest(S.res); else { render(); refresh(); }
   }
@@ -812,6 +847,12 @@
   function summary() {
     if (!S.prefsReady) return '';
     if (S.week) {
+      if (S.wf) {
+        if (!sportWeek(S.wf)) return '';
+        var c = S.ids.length, lv = S.ids.filter(function (id) { return S.items[id] && S.items[id].ph === 'live'; }).length;
+        if (!c) return 'No ' + lgShort(S.wf) + ' games this week.';
+        return (c >= WMAX ? 'The next ' + c : c) + ' ' + lgShort(S.wf) + (c === 1 ? ' game' : ' games') + ' this week.' + (lv ? ' ' + lv + ' live now.' : '');
+      }
       if (!S.wkLoaded) return '';
       var n = S.ids.length; if (!n) return 'None of your teams play this week.';
       var nx = null; S.ids.forEach(function (id) { var it = S.items[id]; if (!nx && it && it.ph === 'pre' && !_glOff(it.g)) nx = it; });
@@ -877,7 +918,7 @@
   document.addEventListener('click', function (e) { if (swallow) { swallow = false; e.stopPropagation(); e.preventDefault(); } }, true);
   window.stkDay = function (off) {
     S.open = false;
-    if (off !== S.day || S.week) { clearTimeout(S.t1); clearTimeout(S.t2); S.pend = null; S.week = false; S.wkRes = null; S.day = off; S.order = []; S.items = {}; S.ids = []; S.all = []; S.res = null; S.f = null; S.fUser = false; S.sig = ''; S.anim = null; S.busy = 0; }
+    if (off !== S.day || S.week) { clearTimeout(S.t1); clearTimeout(S.t2); S.pend = null; S.week = false; S.wf = null; S.wkMine = []; S.wkRes = null; S.day = off; S.order = []; S.items = {}; S.ids = []; S.all = []; S.res = null; S.f = null; S.fUser = false; S.sig = ''; S.anim = null; S.busy = 0; }
     render();
     refresh();
   };
@@ -1012,7 +1053,7 @@
   wrapFn('_glHeader', function () { S.topSig = ''; renderTop(); });
   wrapFn('_glHomeOpen', function () {
     S.touched = false; S.open = false;
-    if (S.week) { S.week = false; S.wkRes = null; S.items = {}; S.ids = []; S.order = []; }
+    if (S.week) { S.week = false; S.wf = null; S.wkMine = []; S.wkRes = null; S.items = {}; S.ids = []; S.order = []; }
     loadPrefs(S.prefsDirty).then(function () { S.sig = ''; render(); refresh(); });
     renderRows();
   });
