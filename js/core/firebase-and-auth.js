@@ -248,7 +248,9 @@ function _firstLandingToFeed(user){
     db.collection('users').doc(user.uid).set({ welcomeIntroDone: true }, { merge: true })
       .catch(function(e){ console.error('welcomeIntroDone save error:', e); });
   }
-  playWelcomeHomeSplash(function(){ nav('feed'); });
+  // v7.126.0: the "Welcome home" splash no longer plays — straight to the feed.
+  // (playWelcomeHomeSplash and its markup are still in the app, just not called.)
+  nav('feed');
 }
 
 // ── AUTH STATE ──

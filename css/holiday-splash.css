@@ -1,0 +1,43 @@
+/* ── HOLIDAY LOAD-INS (v7.126.0) ──
+   Christmas Day: string lights around the bases.
+   New Year's Day: a home run into the lights that bursts into fireworks.
+   Built by js/core/holiday-splash.js; drawn on a 390x844 stage scaled to fit. */
+#holiday-splash{position:absolute;inset:0;z-index:9999;overflow:hidden;opacity:0;transition:opacity .45s ease;background:radial-gradient(120% 80% at 50% 32%,#2A2466 0%,#1A1640 45%,#0E0C26 100%)}
+#holiday-splash.hs-ny{background:radial-gradient(130% 70% at 50% 100%,#2A2466 0%,#1A1640 50%,#0B0920 100%)}
+#holiday-splash.show{opacity:1}
+.hs-stage{position:absolute;left:50%;top:50%;width:390px;height:844px;margin:-422px 0 0 -195px;transform-origin:50% 50%}
+.hs-stage>*{position:absolute}
+.hs-svg{inset:0;overflow:visible}
+.hs-fi{animation:hs-fi .8s ease both}
+@keyframes hs-fi{from{opacity:0;transform:translateY(10px)}}
+.hs-date{left:0;right:0;text-align:center;font-size:12px;font-weight:600;letter-spacing:.32em;color:#A89FE8}
+.hs-hello{left:0;right:0;margin:0;text-align:center;font-family:'Instrument Serif',serif;font-weight:400;line-height:1;color:#F4F1FF}
+.hs-mark{left:0;right:0;display:flex;flex-direction:column;align-items:center;gap:12px}
+.hs-mark i{width:9px;height:9px;transform:rotate(45deg);border:1.5px solid #A89FE8}
+.hs-mark b{font-size:13px;font-weight:600;letter-spacing:.46em;padding-left:.46em;color:#EDEBFA}
+
+/* Christmas */
+.hs-draw{stroke-dasharray:680;animation:hs-draw 1.7s ease .3s both}
+@keyframes hs-draw{from{stroke-dashoffset:680}}
+.hs-bulb{width:10px;height:10px;border-radius:50%;animation:hs-pop .45s cubic-bezier(.2,1.7,.4,1) both,hs-tw 2.2s ease-in-out infinite alternate}
+@keyframes hs-pop{from{opacity:0;transform:scale(.2)}}
+@keyframes hs-tw{to{filter:brightness(.55)}}
+.hs-star{transform-origin:195px 222px;filter:drop-shadow(0 0 10px #F5C451);animation:hs-star .7s cubic-bezier(.2,1.7,.4,1) 2.3s both}
+@keyframes hs-star{from{opacity:0;transform:scale(0) rotate(-40deg)}}
+.hs-snow{top:0;border-radius:50%;background:#F4F1FF;animation:hs-fall linear infinite}
+@keyframes hs-fall{from{transform:translateY(-30px)}to{transform:translateY(880px)}}
+
+/* New Year's */
+.hs-lamp{width:11px;height:9px;border-radius:2px;background:#FFF6DC;box-shadow:0 0 16px 4px rgba(255,240,200,.55);animation:hs-lamp .5s ease both}
+@keyframes hs-lamp{from{background:#3A3470;box-shadow:none}}
+.hs-bx{left:190px;top:716px;width:10px;height:10px;animation:hs-bx 1.3s linear .9s both}
+@keyframes hs-bx{from{transform:translateX(0)}to{transform:translateX(26px)}}
+.hs-by{width:10px;height:10px;border-radius:50%;background:#F4F1FF;box-shadow:0 0 14px 4px rgba(244,241,255,.7);opacity:0;animation:hs-by 1.3s cubic-bezier(.15,.6,.35,1) .9s both}
+@keyframes hs-by{0%{opacity:1;transform:translateY(0)}92%{opacity:1}100%{opacity:0;transform:translateY(-478px)}}
+.hs-spoke{width:0;height:0}
+.hs-spoke i{position:absolute;left:-2px;top:-8px;width:4px;height:16px;border-radius:2px;opacity:0;animation:hs-sp 1.4s cubic-bezier(.1,.7,.3,1) both}
+@keyframes hs-sp{0%{opacity:0;transform:translateY(0) scaleY(.3)}8%{opacity:1}60%{opacity:1}100%{opacity:0;transform:translateY(-112px) scaleY(1)}}
+.hs-year{left:0;right:0;text-align:center;font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:112px;line-height:1;letter-spacing:.04em;color:#F5C451;text-shadow:0 0 36px rgba(245,196,81,.6);animation:hs-yr 1s ease 2.5s both}
+@keyframes hs-yr{from{opacity:0;transform:scale(.86)}}
+
+@media (prefers-reduced-motion:reduce){#holiday-splash *{animation:none!important}}
