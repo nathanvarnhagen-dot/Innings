@@ -1,10 +1,9 @@
 // ── HOLIDAY LOAD-INS (v7.126.0) ──
-// On Christmas Day and New Year's Day the first open of the day plays a
+// On Christmas Day and New Year's Day every open of the app plays a
 // holiday animation in place of the IN-badge login splash:
 //   Dec 25 — string lights go around the bases, a star lands on second.
 //   Jan 1  — a home run flies into the lights and bursts into fireworks.
-// Tap anywhere to skip. Any other day (and any later open that day) gets the
-// regular splash. To preview on any day, open the app with ?holiday=xmas or
+// Tap anywhere to skip. Any other day gets the regular splash. To preview on any day, open the app with ?holiday=xmas or
 // ?holiday=newyear in the address.
 // Must load after js/core/navigation.js (it wraps playLoginSplash).
 (function () {
@@ -30,8 +29,8 @@
 
   function seenId(h) { return h.kind + '-' + h.date.getFullYear(); }
   function alreadySeen(h) {
-    if (h.preview) return false;
-    try { return localStorage.getItem(SEEN_KEY) === seenId(h); } catch (e) { return false; }
+    // v7.126.1: plays on every open that day, not just the first
+    return false;
   }
   function markSeen(h) {
     if (h.preview) return;
@@ -149,7 +148,7 @@
     timer = setTimeout(finish, hold);
   }
 
-  // Take the login splash's place on a holiday's first open
+  // Take the login splash's place on a holiday
   var regular = window.playLoginSplash;
   window.playLoginSplash = function (cb) {
     var h = null;
