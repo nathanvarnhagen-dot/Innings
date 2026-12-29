@@ -5,7 +5,8 @@
 //   Playoff picture — AFC and NFC side by side, seeds 1-7 in each team's
 //     colors (Bye / Div / WC, a check once a team has clinched), the cut
 //     line, then who's still alive and how far back. The bracket simulator
-//     and the wild card standings sit under it, exactly as before.
+//     sits under it (v7.127.1: without the old Wild Card Standings list,
+//     which repeated the cut line).
 //   Divisions — AFC / NFC tabs, the four divisions each, W-L(-T) and GB.
 // MLB's Playoff Picture is untouched (the switch never shows for it).
 // Data: /api/espn?league=nfl&mode=standings → { afc, nfc: { picture[],
@@ -109,12 +110,12 @@ function _nppPictureHtml() {
   return '<div class="npp-cols">' + _nppColHtml('afc') + _nppColHtml('nfc') + '</div>' +
     '<div class="npp-key"><span><b style="color:' + NPP_G + '">BYE · DIV</b> division leader</span><span><b style="color:' + NPP_LV + '">WC</b> wild card</span><span>' + NPP_CHECK + ' clinched</span></div>';
 }
-// the simulator and wild card standings, as they were, with their tabs beside them
+// the simulator, as it was, with its tabs beside it
 function _nppSimHtml() {
   var tab = window._ppTab;
   return '<div class="pp-section-title" style="margin-top:24px">Bracket simulator</div>' +
     '<div class="npp-tabs">' + _ppTabsHtml() + '</div>' +
-    (tab === 'ws' ? _ppFinalsHtml() : _ppBracketHtml(tab) + _ppWildCardStandingsHtml(tab));
+    (tab === 'ws' ? _ppFinalsHtml() : _ppBracketHtml(tab)); // v7.127.1: no Wild Card Standings list here; the cut line above already says it
 }
 
 // ── Divisions: its own page ──
