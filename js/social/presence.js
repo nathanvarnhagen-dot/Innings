@@ -166,6 +166,18 @@
   // Next bigger build: add an entry at the TOP of WHATS_NEW.
   var WHATS_NEW = [
     {
+      id: 'v7.131.0', at: '2026-12-28T20:15:00-08:00',
+      title: 'Opening a game plays the sport',
+      sub: 'Tap a game and the ball leaves your finger, lands at the top of the game, and the page opens from it.',
+      items: function () {
+        return [
+          { icon: 'trophy', title: 'Every sport its own way', body: 'A shot, a spiral, a home run, a slap shot, a curler, a bounce, a putt and an F1 car at full speed.' },
+          { icon: 'history', title: 'Back passes it home', body: 'Leave the game and the ball goes back to the spot you tapped.' },
+          { icon: 'bars', title: 'College wears the cap', body: 'College football and basketball put the graduation cap on the ball.' }
+        ];
+      }
+    },
+    {
       id: 'v7.130.0', at: '2026-12-28T19:30:00-08:00',
       title: 'A new top on every page',
       sub: 'The old flat title bars are gone. Color runs to the top, with a big title under it.',

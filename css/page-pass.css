@@ -1,0 +1,12 @@
+/* ═══ THE PASS (v7.131.0) — opening a game plays the sport you're going to
+   (js/core/page-pass.js). The screen being left is held in place under the
+   game page while the ball flies, then the game page opens out from where
+   the ball lands. ═══ */
+.screen.pp-hold{opacity:1!important;transition:none!important}
+.screen.pp-top{opacity:1!important;z-index:60}
+.pp-ball{position:fixed;width:44px;height:44px;z-index:9998;pointer-events:none;filter:drop-shadow(0 6px 10px rgba(0,0,0,.45))}
+.pp-ball .pp-x,.pp-ball .pp-y{display:block;width:44px;height:44px;position:relative}
+.pp-ball .pp-s{display:block}
+.pp-ball .pp-cap{position:absolute;left:11px;top:-9px}
+.pp-flash{position:fixed;width:64px;height:64px;box-sizing:border-box;border-radius:50%;border:3px solid #fff;opacity:0;z-index:9997;pointer-events:none}
+@media (prefers-reduced-motion: reduce){.pp-ball,.pp-flash{display:none}}
