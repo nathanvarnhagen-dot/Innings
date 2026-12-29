@@ -7,6 +7,9 @@
 //     line, then who's still alive and how far back. The bracket simulator
 //     sits under it (v7.127.1: without the old Wild Card Standings list,
 //     which repeated the cut line).
+//   First round (v7.128.0) — who everyone would play if the season ended
+//     today: each conference's bye, then 7 at 2, 6 at 3 and 5 at 4, every
+//     side in its team's colors, the home team on the right.
 //   Divisions — AFC / NFC tabs, the four divisions each, W-L(-T) and GB.
 // MLB's Playoff Picture is untouched (the switch never shows for it).
 // Data: /api/espn?league=nfl&mode=standings → { afc, nfc: { picture[],
@@ -57,18 +60,18 @@ function _nppChrome() {
     if (title) title.textContent = 'Playoff Picture';
     return;
   }
-  var v = window._ppView === 'div' ? 'div' : 'picture';
+  var v = window._ppView === 'div' ? 'div' : window._ppView === 'wc' ? 'wc' : 'picture';
   sw.style.display = 'block';
   sw.className = v === 'div' ? '' : 'npp-solo';
-  sw.innerHTML = '<div class="npp-sw" role="tablist" aria-label="Standings view">' + [['picture', 'Playoff picture'], ['div', 'Divisions']].map(function (b) {
+  sw.innerHTML = '<div class="npp-sw" role="tablist" aria-label="Standings view">' + [['picture', 'Picture'], ['wc', 'First round'], ['div', 'Divisions']].map(function (b) {
     return '<button type="button" role="tab" aria-selected="' + (v === b[0]) + '" class="' + (v === b[0] ? 'on' : '') + '" onclick="nppView(\'' + b[0] + '\')">' + b[1] + '</button>';
   }).join('') + '</div>';
   if (tabs) tabs.style.display = v === 'div' ? 'flex' : 'none'; // the picture carries its tabs beside the simulator
   if (asof) asof.style.display = v === 'div' ? 'none' : '';
-  if (title) title.textContent = v === 'div' ? 'Division Standings' : 'Playoff Picture';
+  if (title) title.textContent = v === 'div' ? 'Division Standings' : v === 'wc' ? 'First Round' : 'Playoff Picture';
 }
 function nppView(v) {
-  window._ppView = v === 'div' ? 'div' : 'picture';
+  window._ppView = v === 'div' ? 'div' : v === 'wc' ? 'wc' : 'picture';
   if (window._ppView === 'div' && window._ppTab === 'ws') window._ppTab = 'afc';
   ppShowTab(window._ppTab);
   var c = document.getElementById('pp-content');
@@ -118,6 +121,24 @@ function _nppSimHtml() {
     (tab === 'ws' ? _ppFinalsHtml() : _ppBracketHtml(tab)); // v7.127.1: no Wild Card Standings list here; the cut line above already says it
 }
 
+// ── First round: who plays whom if the season ended today ──
+function _nppSideHtml(t, home) {
+  var L = _nppLook(t);
+  return '<div class="npp-gs' + (home ? ' h' : '') + '" style="background:' + _escapeHtml(L.bg) + ';color:' + _escapeHtml(L.fg) + '"' + _ppTeamTap(t) + '>' +
+    '<span class="npp-gt">' + (home ? '<b>' + _escapeHtml(L.abbr) + '</b><i>' + t.seed + '</i>' : '<i>' + t.seed + '</i><b>' + _escapeHtml(L.abbr) + '</b>') + '</span>' +
+    '<small>' + _nppRec(t) + (home ? ' · Home' : '') + '</small></div>';
+}
+function _nppWcHtml(key) {
+  var s = window._ppData[key].picture, one = s[0], L = _nppLook(one);
+  return '<div class="ns3-card npp-wc">' +
+    '<div class="npp-hd"><span>' + key.toUpperCase() + '</span><i></i><em>Wild card round</em></div>' +
+    '<div class="npp-bye" style="background:' + _escapeHtml(L.bg) + ';color:' + _escapeHtml(L.fg) + '"' + _ppTeamTap(one) + '>' +
+      '<span class="npp-bye-n">1</span><span class="npp-bye-t"><b>' + _escapeHtml(one.name) + '</b><small>First-round bye</small></span><b class="npp-bye-r">' + _nppRec(one) + '</b></div>' +
+    [[6, 1], [5, 2], [4, 3]].map(function (p) {
+      return '<div class="npp-gm">' + _nppSideHtml(s[p[0]], false) + _nppSideHtml(s[p[1]], true) + '<span class="npp-at">at</span></div>';
+    }).join('') + '</div>';
+}
+
 // ── Divisions: its own page ──
 function _nppDivHtml(key) {
   var conf = window._ppData[key] || {}, seedOf = {};
@@ -145,6 +166,8 @@ function _nppRender(el) {
     if (window._ppView === 'div') {
       var key = window._ppTab === 'nfc' ? 'nfc' : 'afc';
       el.innerHTML = _nppDivHtml(key);
+    } else if (window._ppView === 'wc') {
+      el.innerHTML = _nppWcHtml('afc') + _nppWcHtml('nfc');
     } else {
       el.innerHTML = _nppPictureHtml() + _nppSimHtml();
     }

@@ -1,4 +1,4 @@
-window.INNINGS_BUILD = 'v7.127.1-nfl-picture-no-wc-list';
+window.INNINGS_BUILD = 'v7.128.0-nfl-first-round';
 console.log('%cInnings build ' + window.INNINGS_BUILD + ' loaded ' + new Date().toISOString(), 'color:#6B63B5;font-weight:700');
 document.addEventListener('DOMContentLoaded', function(){
   var t = document.getElementById('build-stamp');
