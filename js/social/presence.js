@@ -166,6 +166,17 @@
   // Next bigger build: add an entry at the TOP of WHATS_NEW.
   var WHATS_NEW = [
     {
+      id: 'v7.132.0', at: '2026-12-28T20:45:00-08:00',
+      title: 'Games opens with a toss',
+      sub: 'The "Pick your sport" lights screen is gone. Tap Games and you’re there.',
+      items: function () {
+        return [
+          { icon: 'trophy', title: 'The leagues fly in', body: 'Each league is tossed up from your finger and lands in its spot on the rail.' },
+          { icon: 'history', title: 'Nothing to skip', body: 'It takes about a second, and the Games page is already open underneath.' }
+        ];
+      }
+    },
+    {
       id: 'v7.131.0', at: '2026-12-28T20:15:00-08:00',
       title: 'Opening a game plays the sport',
       sub: 'Tap a game and the ball leaves your finger, lands at the top of the game, and the page opens from it.',

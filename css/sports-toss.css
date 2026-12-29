@@ -1,0 +1,12 @@
+/* ═══ THE TOSS (v7.132.0) — tapping Games tosses each league's icon up from
+   your finger into its spot on the rail (js/games/sports-toss.js). It takes
+   the place of the full-screen "SPORTS · Pick your sport" lights screen. ═══ */
+.st-fly{position:fixed!important;display:block!important;flex:none!important;z-index:9998;pointer-events:none;margin:0;padding:0;filter:drop-shadow(0 6px 10px rgba(0,0,0,.45))}
+.st-fly .st-x,.st-fly .st-y{display:block;width:100%;height:100%}
+.gdk-lg.st-pre .em{visibility:hidden}
+.gdk-lg.st-pre .nm,.gdk-lg.st-pre .wip,.gdk-lg.st-pre .lv{opacity:0}
+.gdk-lg.st-land .nm,.gdk-lg.st-land .wip,.gdk-lg.st-land .lv{animation:stIn .3s ease both}
+.gdk-lg.st-land::before{content:"";position:absolute;left:50%;top:0;width:48px;height:48px;margin-left:-24px;box-sizing:border-box;border-radius:50%;border:1.5px solid #B7AEF0;opacity:0;pointer-events:none;animation:stRing .55s ease-out both}
+@keyframes stIn{from{opacity:0}to{opacity:1}}
+@keyframes stRing{0%{opacity:0;transform:scale(.94)}10%{opacity:.95}100%{opacity:0;transform:scale(1.14)}}
+@media (prefers-reduced-motion: reduce){.st-fly{display:none!important}.gdk-lg.st-pre .em{visibility:visible}.gdk-lg.st-pre .nm,.gdk-lg.st-pre .wip,.gdk-lg.st-pre .lv{opacity:1}.gdk-lg.st-land::before{display:none}}
