@@ -161,6 +161,8 @@ function loadNotifications() {
     items = items.slice(0, 100);
     window._notificationsCache = {};
     items.forEach(function(n){ window._notificationsCache[n._id] = n; });
+    var ptEb = document.getElementById('notif-eb'), ptNew = items.filter(function(n){ return !n.read; }).length; // v7.130.0: the top's "3 new" line
+    if (ptEb) ptEb.textContent = ptNew ? ptNew + ' new' : '';
     if (emptyEl) emptyEl.style.display = items.length ? 'none' : 'flex';
     itemsEl.style.display = items.length ? 'flex' : 'none';
     itemsEl.innerHTML = items.map(function(n){

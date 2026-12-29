@@ -1,0 +1,75 @@
+/* ═══ PAGE TOPS (v7.130.0) — the top of every screen that still had the old
+   flat title bar. Color or art runs to the top edge; a small caps line sits
+   over a big title; buttons are glass. Markup in index.html, the per-page
+   pieces in js/core/page-tops.js. Home and the Games page are not touched. ═══ */
+.ptop{position:relative;overflow:hidden;flex-shrink:0;padding:calc(env(safe-area-inset-top,20px) + 10px) 20px 14px;background:linear-gradient(180deg,#2E2870 0%,#1A1640 62%,#0D0820 100%);color:#fff}
+.ptop-row{position:relative;display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px}
+.ptop-back{width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.08);box-shadow:inset 0 1px 0 rgba(255,255,255,.12);color:#fff;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer;flex-shrink:0;-webkit-tap-highlight-color:transparent}
+.ptop-back:focus-visible,.ptop-pill:focus-visible{outline:2px solid #A89FE8;outline-offset:2px}
+.ptop-eb{position:relative;margin-top:14px;min-height:16px;font-family:'Barlow Condensed',sans-serif;font-size:14px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:#D5CFFA;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ptop-eb:empty{display:none}
+.ptop-eb:empty + .ptop-h,.ptop-row + .ptop-h{margin-top:14px}
+.ptop-h{position:relative;margin-top:2px;font-size:32px;line-height:38px;font-weight:800;letter-spacing:-.8px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ptop-sub{position:relative;margin-top:2px;font-size:13px;color:#E0DBF7}
+.ptop-sub:empty{display:none}
+.ptop-pill{height:36px;padding:0 16px;border-radius:18px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.08);color:#fff;font-family:inherit;font-size:13px;font-weight:700;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.ptop-pill.on{background:#4A419C;border-color:transparent;box-shadow:inset 0 1px 0 rgba(255,255,255,.25)}
+.ptop-pill.ptop-danger{color:#FFB4A6}
+.ptop-art{position:absolute;right:0;top:0;width:64%;height:100%;opacity:.2;pointer-events:none;-webkit-mask-image:linear-gradient(90deg,transparent 0%,#000 70%);mask-image:linear-gradient(90deg,transparent 0%,#000 70%)}
+/* a bar with only buttons (Coming up): no card, no hairline */
+.ptop-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-shrink:0;padding:calc(env(safe-area-inset-top,20px) + 10px) 20px 10px;background:linear-gradient(180deg,#2E2870 0%,#0D0820 100%)}
+
+/* 1 · Playoff Picture — the two conferences' colors and the sport's trophy */
+.ptop-conf{background:linear-gradient(180deg,rgba(13,8,32,.05) 0%,rgba(13,8,32,.62) 58%,#0D0820 100%),linear-gradient(100deg,#B3122B 0 50%,#0B3A8C 50%)}
+.ptop-trophy{position:absolute;left:50%;top:calc(env(safe-area-inset-top,20px) - 6px);width:200px;height:calc(100% + 40px);margin-left:-100px;opacity:.16;pointer-events:none}
+.ptop-trophy .pt-fb,.ptop-trophy .pt-bb{display:none}
+#pp-top[data-sport="nfl"] .pt-fb,#pp-top[data-sport="mlb"] .pt-bb{display:inline}
+#screen-playoff-picture #pp-switch,#screen-playoff-picture #pp-tabs{background:var(--bg)!important}
+#screen-playoff-picture #pp-switch{padding-top:4px}
+#screen-playoff-picture .npp-sw{padding:4px;border-radius:24px;background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.16)}
+#screen-playoff-picture .npp-sw button{border-radius:20px}
+#screen-playoff-picture .npp-sw button.on{background:#4A419C;box-shadow:inset 0 1px 0 rgba(255,255,255,.25)}
+
+/* 2 · NBA Standings / 3 · Top 25 */
+#screen-cbb-rankings #cbr-tabs{background:var(--bg)!important;padding-top:4px!important}
+
+/* 4 · Team page — the team's color runs to the top and into the hero below */
+#screen-team > div:first-child{background:linear-gradient(180deg,#2E2870,#1A1640)!important;border-bottom:0!important;padding-top:calc(env(safe-area-inset-top,20px) + 10px)!important}
+#screen-team.tp > div:first-child{background:var(--tp-p)!important}
+#screen-team > div:first-child > div:first-child > button{width:44px!important;height:44px!important;background:rgba(0,0,0,.18)!important;border:1px solid rgba(255,255,255,.22)!important}
+#screen-team > div:first-child > div:first-child > button svg{stroke:#fff}
+#screen-team #tm-title{font-size:20px!important;font-weight:800!important;letter-spacing:-.4px}
+#screen-team.tp #tm-title{color:var(--tp-ink)!important}
+#screen-team.tp .tm-tab{color:var(--tp-ink);opacity:.72}
+#screen-team.tp .tm-tab.on{color:var(--tp-ink);opacity:1;box-shadow:inset 0 -3px 0 var(--tp-ink)}
+
+/* 5 · Game page — away color left, home color right, split by the slash */
+#screen-game #game-hd{--pt-a:#1A1640;--pt-b:#1A1640;background:linear-gradient(180deg,rgba(8,5,26,.2) 0%,rgba(8,5,26,.78) 52%,#08051A 100%),linear-gradient(100deg,var(--pt-a) 0 49.6%,rgba(255,255,255,.55) 49.6% 50.4%,var(--pt-b) 50.4%)!important;border-bottom:0!important;padding-top:calc(env(safe-area-inset-top,20px) + 10px)!important}
+#screen-game #game-hd:not(.pt-split){background:linear-gradient(180deg,#2E2870 0%,#08051A 100%)!important}
+#screen-game #game-hd > div:first-child > button:first-child{width:44px!important;height:44px!important;background:rgba(8,5,26,.35)!important;border:1px solid rgba(255,255,255,.22)!important}
+#screen-game #game-hd > div:first-child > button:first-child svg{stroke:#fff}
+#screen-game #game-tabs{border-top-color:transparent}
+
+/* 6 · Multi view — one row still (the board has to fit the screen) */
+#screen-multi .mv-hd{background:linear-gradient(180deg,#2E2870 0%,#0D0820 100%);border-bottom:0;padding-top:calc(env(safe-area-inset-top,20px) + 10px)}
+#screen-multi .mv-hd{gap:8px}
+#screen-multi .mv-back{width:44px;height:44px}
+#screen-multi .mv-back,#screen-multi .mv-guide{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);color:#fff}
+#screen-multi .mv-hd .mv-title{flex-direction:column-reverse;font-family:inherit;text-transform:none;letter-spacing:-.4px;font-size:19px;font-weight:800;line-height:1.15}
+#screen-multi .mv-hd .mv-live{font-family:'Barlow Condensed',sans-serif;font-size:13px;font-weight:700;letter-spacing:.16em}
+
+/* 7 · Teams */
+#screen-team-prefs .tpf-hd b{font-size:30px;font-weight:800;letter-spacing:-.8px}
+#screen-team-prefs .tpf-done{height:36px;padding:0 16px;border-radius:18px;background:#4A419C;box-shadow:inset 0 1px 0 rgba(255,255,255,.25);color:#fff;font-size:13px;font-weight:700}
+
+/* 8 · Tennis, golf, F1 — the list and the event page */
+.fs-top{background:linear-gradient(180deg,#14467A 0%,#1A1640 70%,#0D0820 100%);border-bottom:0;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;padding:calc(env(safe-area-inset-top,20px) + 10px) 20px 14px}
+.fs-back{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18)}
+.fs-back svg{stroke:#fff}
+.fs-ttl{text-align:left}
+.fs-ttl .eb{font-family:'Barlow Condensed',sans-serif;font-size:13px;font-weight:700;letter-spacing:.16em;color:#D5CFFA}
+.fs-ttl .sb{font-size:19px!important;font-weight:800;letter-spacing:-.5px;line-height:28px;color:#fff!important;margin-top:0}
+.fs-right:empty{display:none}
+
+/* 11 · Coming up */
+#screen-future-detail #fd-edit-btn{display:block}

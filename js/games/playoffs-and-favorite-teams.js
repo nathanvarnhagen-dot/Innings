@@ -28,6 +28,7 @@ function openPlayoffPicture(sport) {
   if (sport === 'nba') { openNbaStandings(); return; }
   if (sport === 'cbb') { openCbbRankings(); return; } // v7.91.0: the Top 25 (js/games/college-hoops.js)
   window._ppSport = (sport === 'nfl') ? 'nfl' : 'mlb';
+  if (typeof ptopPlayoff === 'function') ptopPlayoff(window._ppSport); // v7.130.0: the top's league line + trophy
   window._ppData = null;
   window._ppPicks = {};
   window._ppTab = _ppLeagueKeys()[0];
@@ -682,6 +683,7 @@ function _showGameScreen(g, doNav) {
     var tShort = (away && home) ? (_teamShortName(away) + ' @ ' + _teamShortName(home)) : 'Game';
     titleEl.innerHTML = '<span class="gd-t-full">' + _escapeHtml(tFull) + '</span><span class="gd-t-short" id="game-detail-title-short">' + _escapeHtml(tShort) + '</span>';
   }
+  if (typeof ptopGame === 'function') ptopGame(window._activeBrowseGame); // v7.130.0: both teams' colors across the top
   var rowEl = document.getElementById('game-watching-with-row');
   if (rowEl) rowEl.style.display = 'none'; // hide until (if) this game's watchers resolve, rather than show stale data from the last game
   window._gameWatchers = { gamePk: gamePk, people: [] };

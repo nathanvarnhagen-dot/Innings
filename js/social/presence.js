@@ -166,6 +166,18 @@
   // Next bigger build: add an entry at the TOP of WHATS_NEW.
   var WHATS_NEW = [
     {
+      id: 'v7.130.0', at: '2026-12-28T19:30:00-08:00',
+      title: 'A new top on every page',
+      sub: 'The old flat title bars are gone. Color runs to the top, with a big title under it.',
+      items: function () {
+        return [
+          { icon: 'trophy', title: 'Playoff Picture', body: 'Both conferences’ colors across the top, with a trophy for the sport behind the title.' },
+          { icon: 'bars', title: 'Games and teams', body: 'A game page opens in both teams’ colors. A team page carries its color all the way up.' },
+          { icon: 'history', title: 'Everywhere else', body: 'Standings, the Top 25, Multi view, Teams, tennis, golf and F1, Notifications, New moment and Coming up all match.' }
+        ];
+      }
+    },
+    {
       id: 'v7.127.0', at: '2026-12-28T18:30:00-08:00',
       title: 'NFL: the playoff picture at a glance',
       sub: 'Both conferences side by side, seeds 1 through 7, and who’s still chasing.',
