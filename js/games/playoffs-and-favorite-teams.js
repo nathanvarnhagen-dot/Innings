@@ -31,6 +31,7 @@ function openPlayoffPicture(sport) {
   window._ppData = null;
   window._ppPicks = {};
   window._ppTab = _ppLeagueKeys()[0];
+  window._ppView = 'picture'; // v7.127.0: NFL opens on the picture; Divisions is its own page (nfl-playoff-picture.js)
   nav('playoff-picture');
   ppShowTab(window._ppTab);
   var contentEl = document.getElementById('pp-content');
@@ -51,6 +52,7 @@ function openPlayoffPicture(sport) {
         return;
       }
       window._ppData = data;
+      if (typeof _nppChrome === 'function') _nppChrome();
       _ppRender();
     })
     .catch(function (err) {
@@ -66,6 +68,7 @@ function _ppTabsHtml() {
     { key: keys[1], label: _ppLeagueLabel(keys[1]) },
     { key: 'ws', label: '🏆 Finals' }
   ];
+  if (window._ppSport === 'nfl' && window._ppView === 'div') tabs.pop(); // the NFL's Divisions page has no Finals
   return tabs.map(function (t) {
     var on = window._ppTab === t.key;
     return '<button onclick="ppShowTab(\'' + t.key + '\')" style="flex:1;text-align:center;padding:9px 4px;border-radius:12px;font-size:12.5px;font-weight:800;cursor:pointer;font-family:inherit;background:' +
@@ -77,6 +80,7 @@ function ppShowTab(key) {
   window._ppTab = key;
   var tabsEl = document.getElementById('pp-tabs');
   if (tabsEl) tabsEl.innerHTML = _ppTabsHtml();
+  if (typeof _nppChrome === 'function') _nppChrome();
   if (window._ppData) _ppRender();
 }
 
@@ -349,6 +353,7 @@ function _ppStandingsHtml(league) {
 function _ppRender() {
   var el = document.getElementById('pp-content');
   if (!el || !window._ppData) return;
+  if (typeof _nppRender === 'function' && _nppRender(el)) return; // v7.127.0: the NFL's picture and Divisions pages
   if (window._ppTab === 'ws') { el.innerHTML = _ppFinalsHtml(); return; }
   var league = window._ppTab;
   el.innerHTML = _ppBracketHtml(league) + _ppWildCardStandingsHtml(league) + _ppStandingsHtml(league);

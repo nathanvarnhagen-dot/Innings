@@ -166,6 +166,18 @@
   // Next bigger build: add an entry at the TOP of WHATS_NEW.
   var WHATS_NEW = [
     {
+      id: 'v7.127.0', at: '2026-12-28T18:30:00-08:00',
+      title: 'NFL: the playoff picture at a glance',
+      sub: 'Both conferences side by side, seeds 1 through 7, and who’s still chasing.',
+      items: function () {
+        return [
+          { icon: 'trophy', title: 'AFC and NFC on one screen', body: 'Tap the trophy on the NFL page. Every seed in its team’s colors: the bye, the division leaders, the wild cards, and a check once a team has clinched.' },
+          { icon: 'bars', title: 'The cut line', body: 'Under the seventh seed: who’s still alive and how many games back they are.' },
+          { icon: 'history', title: 'Divisions is its own page', body: 'Flip the switch at the top for all eight divisions. The bracket simulator is still under the picture.' }
+        ];
+      }
+    },
+    {
       id: 'v7.124.0', at: '2026-12-17T18:45:00-08:00',
       title: 'Football: who’s winning, and by how much',
       sub: 'Win probability on every live football game, plus the line and who’s out.',

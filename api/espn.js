@@ -277,6 +277,8 @@ module.exports = async function handler(req, res) {
         });
         return;
       }
+      // v7.127.0: the feed carries no colors; the Playoff Picture rows need them
+      try { result.teamColors = await _gcTeamColors(path, league); } catch (e) { result.teamColors = {}; }
       res.setHeader('Cache-Control', 's-maxage=300, stale-while-revalidate');
       res.status(200).json(result);
       return;
@@ -950,6 +952,15 @@ function _nflStatValue(entry, name) {
   return stat && stat.value != null ? Number(stat.value) : 0;
 }
 
+// v7.127.0: ESPN's clinch letter for a team (z division, y wild card, x a
+// playoff spot, * the top seed, e eliminated), or null when it has none.
+function _nflClincher(entry) {
+  var s = ((entry.stats || []).filter(function (x) { return x.name === 'clincher'; })[0]) || null;
+  var v = s && (s.displayValue || s.shortDisplayValue || s.summary);
+  v = v ? String(v).trim().toLowerCase() : '';
+  return /^[a-z*]{1,2}$/.test(v) ? v : null;
+}
+
 function _nflEachEntry(data, fn) {
   (data.children || []).forEach(function (conf) {
     (conf.children || []).forEach(function (div) {
@@ -1018,7 +1029,8 @@ function summarizeNflStandings(data) {
       var divName = (div.name || div.abbreviation || '').replace(/^((American|National) Football Conference|AFC|NFC)\s+/i, '');
       var entries = (div.standings && div.standings.entries) || [];
       var teams = entries.map(function (e) {
-        return { name: (e.team && (e.team.displayName || e.team.name)) || '', id: (e.team && e.team.id) || null, w: _nflStatValue(e, 'wins'), l: _nflStatValue(e, 'losses') };
+        return { name: (e.team && (e.team.displayName || e.team.name)) || '', id: (e.team && e.team.id) || null, w: _nflStatValue(e, 'wins'), l: _nflStatValue(e, 'losses'),
+          t: _nflStatValue(e, 'ties'), abbr: (e.team && e.team.abbreviation) || null, seed: _nflStatValue(e, 'playoffSeed'), clinch: _nflClincher(e) }; // v7.127.0
       });
       teams.sort(function (a, b) { return _winPctNfl(b) - _winPctNfl(a); });
       divisions.push({ conf: confKey, name: divName, teams: teams });
@@ -1038,22 +1050,37 @@ function summarizeNflStandings(data) {
       d.teams.slice(1).forEach(function (t) { nonWinners.push(Object.assign({}, t, { division: d.name })); });
     });
     nonWinners.sort(function (a, b) { return _winPctNfl(b) - _winPctNfl(a); });
+    // v7.127.0: ESPN's own playoff seed applies the NFL's tiebreakers, so when
+    // every team in the conference has one (1-16, no repeats) it sets the
+    // order. Otherwise the order worked out above from wins and losses stands.
+    var all = divWinners.concat(nonWinners), seenSeed = {};
+    var seeded = all.length > 0 && all.every(function (t) { var ok = t.seed > 0 && !seenSeed[t.seed]; seenSeed[t.seed] = 1; return ok; });
+    if (seeded) {
+      all.sort(function (a, b) { return a.seed - b.seed; });
+      divWinners = all.slice(0, 4); nonWinners = all.slice(4);
+    }
+    var _rec = function (t) { return t.w + '-' + t.l + (t.t ? '-' + t.t : ''); };
     var wildCards = nonWinners.slice(0, 3);
     var chasers = nonWinners.slice(3, 5);
     var wcNames = {}; wildCards.forEach(function (t) { wcNames[t.name] = true; });
 
-    var seeds = divWinners.map(function (t, i) { return { seed: i + 1, team: _nflTeamShortName(t.name), rec: t.w + '-' + t.l, bye: i === 0 }; })
-      .concat(wildCards.map(function (t, i) { return { seed: i + 5, team: _nflTeamShortName(t.name), rec: t.w + '-' + t.l }; }));
+    var seeds = divWinners.map(function (t, i) { return { seed: i + 1, team: _nflTeamShortName(t.name), rec: _rec(t), bye: i === 0 }; })
+      .concat(wildCards.map(function (t, i) { return { seed: i + 5, team: _nflTeamShortName(t.name), rec: _rec(t) }; }));
 
     result[confKey] = {
       seeds: seeds,
+      // v7.127.0: the whole conference in seed order, for the Playoff Picture's
+      // two-column view and the Division Standings page
+      picture: all.map(function (t, i) {
+        return { seed: i + 1, name: _nflTeamShortName(t.name), full: t.name, id: t.id, abbr: t.abbr, w: t.w, l: t.l, t: t.t || 0, clinch: t.clinch || null };
+      }),
       wildcardRace: wildCards.map(function (t) { return { team: _nflTeamShortName(t.name), id: t.id, full: t.name, w: t.w, l: t.l, status: 'in' }; })
         .concat(chasers.map(function (t) { return { team: _nflTeamShortName(t.name), id: t.id, full: t.name, w: t.w, l: t.l, status: 'out' }; })),
       divisions: confDivisions.map(function (d) {
         return {
           name: (confKey === 'afc' ? 'AFC ' : 'NFC ') + d.name,
           teams: d.teams.map(function (t) {
-            return { name: _nflTeamShortName(t.name), id: t.id, full: t.name, w: t.w, l: t.l, tag: (t.name === d.teams[0].name) ? 'div' : (wcNames[t.name] ? 'wc' : null) };
+            return { name: _nflTeamShortName(t.name), id: t.id, full: t.name, abbr: t.abbr, w: t.w, l: t.l, t: t.t || 0, tag: (t.name === d.teams[0].name) ? 'div' : (wcNames[t.name] ? 'wc' : null) };
           })
         };
       })

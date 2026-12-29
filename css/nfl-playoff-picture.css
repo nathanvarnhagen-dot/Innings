@@ -1,0 +1,50 @@
+/* ══ NFL PLAYOFF PICTURE + DIVISION STANDINGS (v7.127.0) ══
+   Drawn by js/games/nfl-playoff-picture.js inside #screen-playoff-picture.
+   Cards reuse .ns3-card / .ns3-zone from nba-standings.css; the in / out
+   colors are the Playoff Picture's own (green Div, lavender WC, coral back). */
+#pp-switch{background:var(--card);padding:12px 16px 0;flex-shrink:0}
+#pp-switch.npp-solo{padding-bottom:12px}
+.npp-sw{display:grid;grid-template-columns:1fr 1fr;padding:3px;border-radius:14px;background:rgba(168,159,232,.1);border:1px solid rgba(168,159,232,.18)}
+.npp-sw button{height:40px;border:0;border-radius:11px;font-family:inherit;font-size:13px;font-weight:700;color:rgba(255,255,255,.62);background:transparent;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background .18s,color .18s}
+.npp-sw button.on{background:#3D3580;color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.14)}
+
+.npp-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:start}
+.npp-col{margin-bottom:0;padding:10px 6px 8px}
+.npp-hd{display:flex;align-items:center;gap:8px;padding:0 6px 8px}
+.npp-hd span{font-size:15px;font-weight:800;letter-spacing:.08em;color:#fff}
+.npp-hd i{flex:1;height:1px;background:rgba(168,159,232,.16)}
+.npp-hd em{font-style:normal;font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#9BE8AC}
+
+.npp-row,.npp-hunt{display:grid;grid-template-columns:18px minmax(0,1fr) auto;column-gap:6px;align-items:center;border-radius:14px;margin-bottom:4px;color:#fff;overflow:hidden}
+.npp-row{height:46px;padding:0 8px 0 7px;background:#15112F}
+.npp-row[data-tm-league],.npp-hunt[data-tm-league],.npp-drow[data-tm-league]{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.npp-row[data-tm-league]:active,.npp-hunt[data-tm-league]:active,.npp-drow[data-tm-league]:active{filter:brightness(1.12)}
+.npp-sd{font-size:17px;font-weight:800;text-align:center;font-variant-numeric:tabular-nums}
+.npp-ab{display:flex;align-items:center;gap:4px;font-size:15px;font-weight:800;min-width:0;white-space:nowrap}
+.npp-ck{flex-shrink:0}
+.npp-rt{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.npp-rt b{font-size:15px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:#fff}
+.npp-rt i{font-style:normal;font-size:9.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}
+
+.npp-cut{display:flex;align-items:center;gap:6px;padding:6px 4px 8px}
+.npp-cut i{flex:1;height:0;border-top:1.5px dashed rgba(255,255,255,.3)}
+.npp-cut span{font-size:9.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#C7C0E8}
+.npp-hunt{height:44px;padding:0 8px 0 4px;background:#15112F;border-left:5px solid #A89FE8}
+.npp-hunt .npp-sd{font-size:13px;font-weight:700;color:#C7C0E8}
+.npp-hunt .npp-ab{font-size:14px;font-weight:700}
+.npp-hunt .npp-rt b{font-size:14px;font-weight:700;color:#DAD6F2}
+.npp-hunt .npp-rt i{letter-spacing:.04em}
+.npp-foot{padding:4px 6px 0;font-size:11px;font-weight:600;color:#9A96BD}
+.npp-key{display:flex;flex-wrap:wrap;gap:6px 14px;padding:10px 6px 0;font-size:11px;font-weight:600;color:#C7C0E8}
+.npp-key span{display:inline-flex;align-items:center;gap:4px}
+.npp-key b{font-weight:800}
+.npp-tabs{display:flex;gap:6px;margin:0 0 14px}
+
+.npp-dhd em{font-style:normal;width:54px;text-align:right}
+.npp-dhd em.gb{width:30px}
+.npp-drow{display:flex;align-items:center;gap:8px;height:46px;padding:0 10px 0 8px;border-radius:14px;margin-bottom:4px;overflow:hidden;color:#fff;background:#15112F}
+.npp-rk{width:16px;font-size:13px;font-weight:700;text-align:center;flex-shrink:0}
+.npp-nm{flex:1;min-width:0;display:flex;align-items:center;gap:5px;font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden}
+.npp-tg{font-style:normal;font-size:9.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;flex-shrink:0}
+.npp-wl{width:54px;text-align:right;font-size:15px;font-weight:800;font-variant-numeric:tabular-nums;flex-shrink:0}
+.npp-gb{width:30px;text-align:right;font-size:12px;font-weight:700;color:#C4C0E4;font-variant-numeric:tabular-nums;flex-shrink:0}
