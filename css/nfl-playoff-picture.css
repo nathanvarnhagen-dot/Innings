@@ -49,21 +49,28 @@
 .npp-wl{width:54px;text-align:right;font-size:15px;font-weight:800;font-variant-numeric:tabular-nums;flex-shrink:0}
 .npp-gb{width:30px;text-align:right;font-size:12px;font-weight:700;color:#C4C0E4;font-variant-numeric:tabular-nums;flex-shrink:0}
 
-/* First round (v7.128.0) */
-.npp-wc{padding:10px 6px 4px}
-.npp-wc .npp-hd em{color:#D6D1FF}
-.npp-bye{display:flex;align-items:center;gap:12px;height:72px;padding:0 16px;border-radius:14px;margin-bottom:6px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.16)}
-.npp-bye-n{font-size:44px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
-.npp-bye-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
-.npp-bye-t b{font-size:20px;font-weight:800;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.npp-bye-t small{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
-.npp-bye-r{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums}
-.npp-gm{position:relative;display:grid;grid-template-columns:1fr 1fr;height:72px;border-radius:14px;overflow:hidden;margin-bottom:6px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
-.npp-gs{display:flex;flex-direction:column;justify-content:center;gap:3px;padding:0 14px;min-width:0}
-.npp-gs.h{align-items:flex-end}
-.npp-gt{display:flex;align-items:baseline;gap:7px}
-.npp-gt b{font-size:24px;font-weight:800;line-height:1;letter-spacing:-.01em}
-.npp-gt i{font-style:normal;font-size:15px;font-weight:800;font-variant-numeric:tabular-nums}
-.npp-gs small{font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
-.npp-gs[data-tm-league],.npp-bye[data-tm-league]{cursor:pointer;-webkit-tap-highlight-color:transparent}
-.npp-at{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:30px;height:30px;border-radius:50%;background:#15112F;border:1px solid rgba(255,255,255,.25);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#fff;pointer-events:none}
+/* Play it out (v7.129.0) */
+.npp-play-top{display:flex;align-items:center;gap:10px;padding:0 4px 10px;font-size:11.5px;line-height:1.35;color:#C7C0E8}
+.npp-play-top span{flex:1}
+.npp-reset{height:32px;padding:0 12px;border-radius:999px;border:1px solid rgba(168,159,232,.4);background:rgba(168,159,232,.16);color:#fff;font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;flex-shrink:0}
+.npp-by{display:flex;align-items:center;gap:7px;height:34px;padding:0 10px;border-radius:12px;margin-bottom:2px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.16)}
+.npp-by i{font-style:normal;font-size:15px;font-weight:800}
+.npp-by b{flex:1;font-size:14px;font-weight:800}
+.npp-by em{font-style:normal;font-size:9.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
+.npp-rd{padding:8px 4px 4px;font-size:9.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#C7C0E8}
+.npp-g{display:grid;grid-template-columns:1fr 1fr;gap:2px;height:40px;border-radius:12px;overflow:hidden;margin-bottom:4px}
+.npp-h{display:flex;align-items:center;gap:5px;min-width:0;padding:0 8px;border:0;font-family:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:opacity .18s}
+.npp-h.r{justify-content:flex-end}
+.npp-h b{font-size:14px;font-weight:800;white-space:nowrap}
+.npp-h i{font-style:normal;font-size:11px;font-weight:800;opacity:.9}
+.npp-h.off{opacity:.3}
+.npp-h.on{box-shadow:inset 0 0 0 2px #9BE8AC}
+.npp-tbd{display:flex;align-items:center;justify-content:center;height:40px;border-radius:12px;margin-bottom:4px;border:1px dashed rgba(255,255,255,.18);font-size:10.5px;font-weight:600;color:#9A96BD;text-align:center;padding:0 6px}
+.npp-sb{margin:8px 0 0;padding:10px 6px 6px}
+.npp-sb .npp-hd span{font-size:13px;color:#F5C84B}
+.npp-g.big{height:48px}
+.npp-g.big .npp-h b{font-size:17px}
+.npp-champ{display:flex;flex-direction:column;align-items:center;gap:2px;margin:4px 0 4px;padding:12px;border-radius:14px;background:linear-gradient(135deg,rgba(255,215,120,.16),rgba(232,142,44,.1));border:1px solid rgba(255,215,120,.35)}
+.npp-champ small{font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#F2C869}
+.npp-champ b{font-size:18px;font-weight:800;color:#fff}
+.npp-champ span{font-size:11px;color:#C7C0E8}
