@@ -1,0 +1,60 @@
+/* ═══ PLAYER CARD IN TEAM COLORS (v7.133.0) — js/games/player-lines.js ═══
+   The top of the player sheet wears his team's colors in every sport:
+   --pl-bg  the team's primary, behind his name      --pl-fg  the ink on it
+   --pl-acc its second color: the edge and the badge --pl-ink the ink on it
+   --pl-pop that color lifted to read on the dark card (lead tile, big
+            nights in the game log)                  --pl-popink the ink on it
+   Set on the sheet by _plsHeadPaint; these are the card's own purple until
+   his team is known. Everything is scoped to the sheet, so the tutorial's
+   copies of these rows stay as they were. */
+#player-link-backdrop>div{--pl-bg:#2A2560;--pl-fg:#FFFFFF;--pl-acc:#A89FE8;--pl-ink:#14112E;--pl-pop:#A89FE8;--pl-popink:#14112E}
+.plh{margin:-10px -18px 14px;padding:10px 18px 16px;background:var(--pl-bg);color:var(--pl-fg);border-bottom:4px solid var(--pl-acc);transition:background-color .35s ease,border-color .35s ease,color .35s ease}
+.plh-grab{width:36px;height:4px;border-radius:4px;margin:6px auto 14px;background:currentColor;opacity:.35}
+.plh-row{display:flex;align-items:center;gap:12px;min-height:52px}
+.plh-badge{width:52px;height:52px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;background:var(--pl-acc);color:var(--pl-ink);font-family:'Barlow Condensed',sans-serif;font-size:19px;font-weight:700;line-height:1;letter-spacing:.04em;animation:plhPop .32s cubic-bezier(.2,1.2,.4,1) both}
+.plh-badge.long{font-size:15px;letter-spacing:.02em}
+.plh-badge:empty,.plh-chip:empty,.plh-sub:empty{display:none}
+.plh-who{flex:1;min-width:0}
+#player-head #player-link-name{font-size:28px!important;line-height:1;text-align:left;color:inherit;margin-bottom:0!important;overflow-wrap:anywhere}
+.plh-sub{margin-top:5px;font-size:13px;line-height:1.25;opacity:.88}
+.plh-chip{flex-shrink:0;align-self:flex-start;margin-top:4px;padding:4px 8px;border-radius:6px;background:var(--pl-acc);color:var(--pl-ink);font-family:'Barlow Condensed',sans-serif;font-size:12px;font-weight:700;line-height:1;letter-spacing:.14em;text-transform:uppercase}
+@keyframes plhPop{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
+
+/* age · height · season: dark tiles inside the color, labels in the team's second color */
+#player-head .plb{margin:14px 0 0}
+#player-head .plb>span{background:rgba(8,6,24,.5);background:color-mix(in srgb,var(--pl-bg) 42%,#080618)}
+#player-head .plb small{color:var(--pl-pop)}
+#player-head .plb b{color:#fff}
+#player-head #player-bio:empty{display:none}
+
+/* position · team now sits under his name */
+#player-link-backdrop .pll-meta{display:none}
+#player-link-backdrop .pll{display:flex;flex-direction:column}
+
+/* this season: tiles, each carrying its own label, the first in the team's color */
+#player-link-backdrop .pll-r.ssn{order:-1;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;min-height:0;padding:0;margin:0 0 8px;background:none;border-radius:0}
+#player-link-backdrop .plf[style*="--plf-n"] .pll-r.ssn{grid-template-columns:repeat(var(--plf-n),minmax(0,1fr))}
+#player-link-backdrop .pll-r.ssn>span{grid-column:1/-1;flex-direction:row;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:2px;font-family:'Barlow Condensed',sans-serif;font-size:12px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:#C7C0E8}
+#player-link-backdrop .pll-r.ssn>span small{font-family:inherit;font-size:12px;letter-spacing:.06em;color:#9C95D0;white-space:nowrap}
+#player-link-backdrop .pll-r.ssn>b{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0;padding:9px 2px;border-radius:12px;background:rgba(255,255,255,.07);text-align:center;font-size:25px;line-height:1}
+#player-link-backdrop .pll-r.ssn>b::after{content:attr(data-l);font-size:11px;font-weight:600;letter-spacing:.14em;color:#B9B3E0}
+#player-link-backdrop .pll-r.ssn>b:first-of-type{background:var(--pl-pop);color:var(--pl-popink)}
+#player-link-backdrop .pll-r.ssn>b:first-of-type::after{color:inherit;font-weight:700}
+#player-link-backdrop .plf.tight .pll-r.ssn>b{font-size:17px;padding:13px 2px}
+#player-link-backdrop .pll-r.ssn.sq-on{outline-offset:4px}
+
+/* game by game: a W or L chip, and his first number tinted at his average, filled on a big night */
+#player-link-backdrop .pll-r.lg,#player-link-backdrop .pll-h.lgh{grid-template-columns:minmax(0,2.2fr) repeat(5,minmax(0,1fr))}
+#player-link-backdrop .plf[style*="--plf-n"] .pll-r.lg,#player-link-backdrop .plf[style*="--plf-n"] .pll-h.lgh{grid-template-columns:minmax(0,2.2fr) repeat(var(--plf-n),minmax(0,1fr))}
+#player-link-backdrop .pll-r.lg{position:relative;min-height:46px;margin-top:0;border-radius:0;border-top:1px solid rgba(255,255,255,.06)}
+#player-link-backdrop .pll-r.lg.w,#player-link-backdrop .pll-r.lg.l,#player-link-backdrop .pll-r.lg.t{padding-left:40px}
+#player-link-backdrop .pll-r.lg.w::before,#player-link-backdrop .pll-r.lg.l::before,#player-link-backdrop .pll-r.lg.t::before{content:'W';position:absolute;left:10px;top:50%;width:22px;height:22px;margin-top:-11px;border-radius:6px;display:flex;align-items:center;justify-content:center;background:#6FE39A;color:#10122B;font-family:'Barlow Condensed',sans-serif;font-size:13px;font-weight:700;line-height:1}
+#player-link-backdrop .pll-r.lg.l::before{content:'L';background:#FF9C8F}
+#player-link-backdrop .pll-r.lg.t::before{content:'T';background:#B9B3E0}
+#player-link-backdrop .pll-r.lg>span{white-space:nowrap}
+#player-link-backdrop .pll-r.lg>b{font-size:16px}
+#player-link-backdrop .pll-r.lg.w>span small i,#player-link-backdrop .pll-r.lg.l>span small i{display:none}
+#player-link-backdrop .pll-r.lg>b.hot,#player-link-backdrop .pll-r.lg>b.warm{justify-self:end;min-width:34px;padding:3px 6px;border-radius:7px;text-align:center}
+#player-link-backdrop .pll-r.lg>b.hot{background:var(--pl-pop);color:var(--pl-popink)}
+#player-link-backdrop .pll-r.lg>b.warm{background:rgba(255,255,255,.1);background:color-mix(in srgb,var(--pl-pop) 18%,transparent);color:var(--pl-pop)}
+@media (prefers-reduced-motion: reduce){.plh,.plh-badge{transition:none;animation:none}}

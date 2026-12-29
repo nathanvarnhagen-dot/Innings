@@ -2551,7 +2551,8 @@ async function _bioNhl(id) {
   var seen = {};
   (d.seasonTotals || []).forEach(function (st) { if (st && st.leagueAbbrev === 'NHL' && (st.gameTypeId === 2 || st.gameTypeId === 3) && st.season) seen[st.season] = 1; });
   var n = Object.keys(seen).length;
-  return { name: (txt(d.firstName) + ' ' + txt(d.lastName)).trim(), age: _bioAge(d.birthDate), height: _bioInches(d.heightInInches), seasons: n || null, cls: null, src: 'nhl' };
+  // v7.133.0: his team and position too — the top of the player card wears the team's colors
+  return { name: (txt(d.firstName) + ' ' + txt(d.lastName)).trim(), age: _bioAge(d.birthDate), height: _bioInches(d.heightInInches), seasons: n || null, cls: null, team: txt(d.fullTeamName) || null, pos: d.position ? String(d.position) : null, src: 'nhl' };
 }
 async function _bioEspn(league, id) {
   var path = _BIO_PATHS[league];
@@ -2574,7 +2575,7 @@ async function _bioEspn(league, id) {
     if (c > 0) seasons = c;
   }
   var age = a.age != null && isFinite(Number(a.age)) ? Number(a.age) : null;
-  return { name: a.displayName || a.fullName, age: age, height: _bioHeight(a.displayHeight), seasons: seasons, cls: cls, src: 'espn' };
+  return { name: a.displayName || a.fullName, age: age, height: _bioHeight(a.displayHeight), seasons: seasons, cls: cls, team: (a.team && (a.team.displayName || a.team.name)) || null, pos: (a.position && (a.position.abbreviation || a.position.displayName)) || null, src: 'espn' };
 }
 // ESPN ids of the players in one league with exactly this name
 async function _bioIdsByName(league, name) {
@@ -2617,7 +2618,7 @@ async function _playerBio(req, res) {
     res.status(200).json(req.query.debug ? { error: 'No bio', tried: tried } : { error: 'No bio' });
     return;
   }
-  const result = { league: league, name: out.name, age: out.age, height: out.height, seasons: out.seasons, cls: out.cls, src: out.src };
+  const result = { league: league, name: out.name, age: out.age, height: out.height, seasons: out.seasons, cls: out.cls, team: out.team || null, pos: out.pos || null, src: out.src };
   if (req.query.debug) result.tried = tried;
   res.setHeader('Cache-Control', 's-maxage=21600, stale-while-revalidate');
   res.status(200).json(result);

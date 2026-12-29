@@ -126,7 +126,7 @@ function sqOpenCard(name, id) {
       var hint = document.getElementById('sq-hint');
       if (!hint) {
         var nm = document.getElementById('player-link-name');
-        if (nm) { hint = document.createElement('div'); hint.id = 'sq-hint'; hint.textContent = 'Tap any stat to reply in chat'; nm.parentNode.insertBefore(hint, nm.nextSibling); }
+        if (nm) { hint = document.createElement('div'); hint.id = 'sq-hint'; hint.textContent = 'Tap any stat to reply in chat'; var at = document.getElementById('player-head') || nm; at.parentNode.insertBefore(hint, at.nextSibling); } // v7.133.0: under the colored top, not inside it
       }
       if (hint) hint.style.display = on ? '' : 'none';
       return r;

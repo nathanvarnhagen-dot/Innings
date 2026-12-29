@@ -166,6 +166,17 @@
   // Next bigger build: add an entry at the TOP of WHATS_NEW.
   var WHATS_NEW = [
     {
+      id: 'v7.133.0', at: '2026-12-28T22:40:00-08:00',
+      title: 'Player cards in team colors',
+      sub: 'Tap any player and the top of his card wears his team’s colors.',
+      items: function () {
+        return [
+          { icon: 'palette', title: 'His season up top', body: 'This season’s numbers are tiles now, with the first one in his team’s second color.' },
+          { icon: 'bars', title: 'Wins, losses and big nights', body: 'Every game in his log has a W or L chip, and a night well above his average is filled in.' }
+        ];
+      }
+    },
+    {
       id: 'v7.132.0', at: '2026-12-28T20:45:00-08:00',
       title: 'Games opens with a toss',
       sub: 'The "Pick your sport" lights screen is gone. Tap Games and you’re there.',

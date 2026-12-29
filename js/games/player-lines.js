@@ -32,12 +32,13 @@ function _plsLinesHtml(id) {
     rows.push({ label: w[1], v: sp ? (sp[w[0]] && sp[w[0]][role]) : undefined, wait: !sp });
   });
   var meta = [d.hand && d.pos === 'P' ? d.hand + 'HP' : d.pos, d.team].filter(Boolean).join(' · ');
+  _plsHeadSet('mlb', d.hand && d.pos === 'P' ? d.hand + 'HP' : d.pos, d.team); // v7.133.0
   var h = '<div class="pll"><div class="pll-meta">' + _escapeHtml(meta) + '</div>';
   h += '<div class="pll-r pll-h"><span>' + _escapeHtml(String(d.season || '')) + '</span>' + cols.map(function (c) { return '<b>' + c[0] + '</b>'; }).join('') + '</div>';
   rows.forEach(function (r, i) {
     var cells = cols.map(function (c) {
       var x = r.v && r.v[c[1]];
-      return '<b>' + (r.wait ? '<i class="pll-dot"></i>' : (x == null || x === '' ? '—' : _escapeHtml(String(x)))) + '</b>';
+      return '<b' + (r.season ? ' data-l="' + c[0] + '"' : '') + '>' + (r.wait ? '<i class="pll-dot"></i>' : (x == null || x === '' ? '—' : _escapeHtml(String(x)))) + '</b>';
     }).join('');
     var g = r.v && r.v.g != null ? '<small>' + r.v.g + ' G</small>' : (!r.wait && !r.v ? '<small>No games</small>' : '');
     h += '<div class="pll-r' + (r.post ? ' post' : '') + (r.season ? ' ssn' : '') + '" style="animation-delay:' + (0.12 + i * 0.04).toFixed(2) + 's"><span>' + _escapeHtml(r.label) + g + '</span>' + cells + '</div>';
@@ -78,6 +79,10 @@ function _plsBioHtml(name, id, league) {
   if (d.seasons != null && Number(d.seasons) > 0) cells.push([PLS_BIO_LG[league] + ' season', typeof _ordinalSuffix === 'function' ? _ordinalSuffix(Number(d.seasons)) : String(d.seasons)]);
   else if (d.cls) cells.push(['Class', String(d.cls).replace(/^redshirt\s+/i, 'RS ')]); // "Redshirt Sophomore" doesn't fit the tile
   _plsFullName(d.name);
+  // v7.133.0: a first-year pro gets the Rookie chip; the bio's team and position fill the top when no stat table has
+  var chip = document.getElementById('player-chip');
+  if (chip) chip.textContent = (Number(d.seasons) === 1 && league !== 'mlb' && league !== 'cfb' && league !== 'cbb') ? 'Rookie' : '';
+  if (d.team || d.pos) _plsHeadSet(league, d.pos, d.team, true);
   if (!cells.length) return '';
   return '<div class="plb">' + cells.map(function (c) { return '<span><small>' + _escapeHtml(c[0]) + '</small><b>' + _escapeHtml(c[1]) + '</b></span>'; }).join('') + '</div>';
 }
@@ -118,9 +123,10 @@ function _plsOff(league) {
   if (league === 'mlb') { var m = new Date().getMonth(); return m >= 10 || m <= 1; }
   return false;
 }
-function _plsFbRow(cls, label, small, v, n, i) {
+function _plsFbRow(cls, label, small, v, n, i, cols, marks) {
   var cells = '';
-  for (var k = 0; k < n; k++) cells += '<b>' + (v ? _escapeHtml(String(v[k] == null ? '—' : v[k])) : '—') + '</b>';
+  // v7.133.0: the season row's numbers are tiles that carry their own label (cols); a game row's first number can be marked hot or warm (marks)
+  for (var k = 0; k < n; k++) cells += '<b' + (cols && cols[k] ? ' data-l="' + _escapeHtml(String(cols[k])) + '"' : '') + (marks && marks[k] ? ' class="' + marks[k] + '"' : '') + '>' + (v ? _escapeHtml(String(v[k] == null ? '—' : v[k])) : '—') + '</b>';
   return '<div class="pll-r' + (cls ? ' ' + cls : '') + '" style="animation-delay:' + Math.min(.6, .1 + i * .03).toFixed(2) + 's"><span>' + _escapeHtml(label) + (small ? '<small>' + small + '</small>' : '') + '</span>' + cells + '</div>';
 }
 function _plsFbHtml(name, id, league) {
@@ -135,9 +141,10 @@ function _plsFbHtml(name, id, league) {
   var e = window._sav.fb[key];
   if (!d) return (e && e.failed) ? '' : '<div class="pll pll-wait"><div class="pll-meta">&nbsp;</div>' + new Array(5).join('<div class="pll-r"><span></span></div>') + '</div>';
   var meta = [d.pos, d.team].filter(Boolean).join(' · ');
+  _plsHeadSet(league, d.pos, d.team); // v7.133.0
   if (d.none || !d.cols || !d.cols.length) return meta ? '<div class="pll"><div class="pll-meta">' + _escapeHtml(meta) + '</div></div>' : '';
   var n = d.cols.length, grid = n === 5 ? '' : ' style="--plf-n:' + n + '"';
-  var head = function (first, cols) { return '<div class="pll-r pll-h"><span>' + first + '</span>' + (cols || d.cols).map(function (c) { return '<b>' + _escapeHtml(c) + '</b>'; }).join('') + '</div>'; };
+  var head = function (first, cols, cls) { return '<div class="pll-r pll-h' + (cls ? ' ' + cls : '') + '"><span>' + first + '</span>' + (cols || d.cols).map(function (c) { return '<b>' + _escapeHtml(c) + '</b>'; }).join('') + '</div>'; };
   var gp = function (r) { return _escapeHtml([r.g ? r.g + ' G' : '', r.team || ''].filter(Boolean).join(' · ')); };
   // a kicker's "251-284" needs a little more room than a number does
   var tight = [d.season, d.prev, d.career].some(function (r) { return r && (r.v || []).some(function (x) { return String(x).length > 6; }); });
@@ -145,21 +152,26 @@ function _plsFbHtml(name, id, league) {
   var i = 0, yl = function (r) { return String(r.label || r.year); };
   // v7.107.0: in the league's offseason the card is his last five seasons and his career, nothing game by game
   if (_plsOff(league) && d.recent && d.recent.length) {
-    d.recent.forEach(function (r, k) { h += _plsFbRow(k ? '' : 'ssn', yl(r), gp(r), r.v, n, i++); });
+    d.recent.forEach(function (r, k) { h += _plsFbRow(k ? '' : 'ssn', yl(r), gp(r), r.v, n, i++, k ? null : d.cols); });
     if (d.career) h += _plsFbRow('car', 'Career', d.career.g ? _escapeHtml(d.career.g + ' G') : '', d.career.v, n, i++);
     return h + '</div>';
   }
-  h += d.season ? _plsFbRow('ssn', yl(d.season), gp(d.season), d.season.v, n, i++) : _plsFbRow('ssn', String(d.curLabel || d.cur || ''), 'No games yet', null, n, i++);
+  h += d.season ? _plsFbRow('ssn', yl(d.season) + (d.perGame ? ' per game' : ''), gp(d.season), d.season.v, n, i++, d.cols) : _plsFbRow('ssn', String(d.curLabel || d.cur || ''), 'No games yet', null, n, i++, d.cols);
   if (d.prev) h += _plsFbRow('', yl(d.prev), gp(d.prev), d.prev.v, n, i++);
   if (d.career) h += _plsFbRow('car', 'Career', d.career.g ? _escapeHtml(d.career.g + ' G') : '', d.career.v, n, i++);
   h += '<div class="plf-sub">' + _escapeHtml(String(d.curLabel || d.cur || '')) + ' game by game</div>';
   if (d.log && d.log.length) {
-    h += head('Game', d.logCols);
+    h += head('Game', d.logCols, 'lgh');
+    // v7.133.0: his first number each game against his own average over these games — at or above it is tinted, a big night (35% over) is filled
+    var num = function (g) { var x = g && g.v ? parseFloat(String(g.v[0]).replace(/,/g, '')) : NaN; return /^[\d,.]+$/.test(String(g && g.v ? g.v[0] : '')) ? x : NaN; };
+    var vals = d.log.map(num).filter(function (x) { return isFinite(x); });
+    var avg = vals.length >= 3 ? vals.reduce(function (a, b) { return a + b; }, 0) / vals.length : 0;
     d.log.forEach(function (g) {
       var where = (g.at === '@' ? '@ ' : 'vs ') + (g.opp || '');
       var tag = g.tag != null ? g.tag : g.post ? (league === 'cfb' ? 'Bowl' : league === 'cbb' ? 'NCAA' : 'Playoffs') : (g.wk != null ? 'Wk ' + g.wk : '');
       var res = g.res ? '<i class="' + (g.res === 'W' ? 'w' : g.res === 'L' ? 'l' : '') + '">' + _escapeHtml(g.res) + '</i>' + (g.score ? ' ' + _escapeHtml(g.score) : '') : '';
-      h += _plsFbRow('', where, [_escapeHtml(tag), res].filter(Boolean).join(' · '), g.v, n, i++);
+      var x = num(g), mark = avg > 0 && isFinite(x) ? (x >= avg * 1.35 ? 'hot' : x >= avg ? 'warm' : '') : '';
+      h += _plsFbRow('lg' + (g.res ? (g.res === 'W' ? ' w' : g.res === 'L' ? ' l' : ' t') : ''), where, [_escapeHtml(tag), res].filter(Boolean).join(' · '), g.v, n, i++, null, mark ? [mark] : null);
     });
   } else h += '<div class="plf-none">No games yet this season.</div>';
   return h + '</div>';
@@ -170,6 +182,57 @@ function _plsFbFill(name, id, league) {
   window._plsFbCur = _plsFbKey(name, id, league);
   var h = _plsFbHtml(name, id, league);
   if (el.innerHTML !== h) el.innerHTML = h;
+}
+
+// ── v7.133.0: the top of the card wears his team's colors, every sport —
+// the team's primary behind his name, its second color as the edge, the
+// badge, the lead tile of his season line and a big night in his game log.
+// Team and position come from whichever feed answers: his stat table
+// (baseball, football, basketball) or the bio (hockey, soccer). No team
+// known (a free agent, a retired player) → the card's own purple.
+function _plsHeadReset(league) {
+  window._plsHead = { league: league || '', pos: '', team: '', n: 0 };
+  var sheet = document.querySelector('#player-link-backdrop > div');
+  if (sheet) ['--pl-bg', '--pl-fg', '--pl-acc', '--pl-ink', '--pl-pop', '--pl-popink'].forEach(function (k) { sheet.style.removeProperty(k); });
+  ['player-sub', 'player-badge', 'player-chip'].forEach(function (id) { var el = document.getElementById(id); if (el) el.textContent = ''; });
+}
+function _plsHeadSet(league, pos, team, weak) {
+  var H = window._plsHead;
+  if (!H || H.league !== league) return;
+  // the bio only fills what the stat table didn't say
+  if (weak) { if (!H.pos && pos) H.pos = String(pos); if (!H.team && team) H.team = String(team); }
+  else { if (pos) H.pos = String(pos); if (team) H.team = String(team); }
+  _plsHeadPaint();
+}
+function _plsHeadPaint() {
+  var H = window._plsHead, sheet = document.querySelector('#player-link-backdrop > div');
+  if (!H || !sheet) return;
+  var sub = document.getElementById('player-sub'), badge = document.getElementById('player-badge');
+  if (sub) sub.textContent = [H.pos, H.team].filter(Boolean).join(' · ');
+  if (!H.team || typeof _teamLook !== 'function' || typeof _gxLum !== 'function') return;
+  var L = _teamLook(H.league, H.team);
+  if (!L || !L.known) {
+    // the league's color list may still be on its way: look again, a few times
+    if (H.n < 4) { H.n++; setTimeout(function () { if (window._plsHead === H) _plsHeadPaint(); }, 900); }
+    return;
+  }
+  var hex = function (c) { return typeof _tcHex === 'function' ? _tcHex(c) : c; };
+  var ink = function (c) { return _gxLum(c) > 0.36 ? '#14112E' : '#FFFFFF'; };
+  var bg = hex(L.bg) || '#2A2560';
+  var acc = hex(L.ring) || hex(L.accent) || '#A89FE8';
+  if (Math.abs(_gxLum(acc) - _gxLum(bg)) < 0.08) acc = _gxLum(bg) > 0.4 ? '#14112E' : '#FFFFFF';
+  // the same color where it sits on the dark card: lifted until it reads
+  // (a near-black second color gives way to the team's own accent or primary first, so the tile stays a team color and not a grey)
+  var pop = null, cands = [acc, hex(L.accent), bg];
+  for (var j = 0; j < cands.length && !pop; j++) if (cands[j] && _gxLum(cands[j]) >= 0.2) pop = cands[j];
+  if (!pop) { pop = hex(L.accent) || bg; for (var i = 0; i < 3 && _gxLum(pop) < 0.24; i++) pop = _gxMix(pop, 0.4); }
+  sheet.style.setProperty('--pl-bg', bg);
+  sheet.style.setProperty('--pl-fg', ink(bg));
+  sheet.style.setProperty('--pl-acc', acc);
+  sheet.style.setProperty('--pl-ink', ink(acc));
+  sheet.style.setProperty('--pl-pop', pop);
+  sheet.style.setProperty('--pl-popink', ink(pop));
+  if (badge) { badge.textContent = L.abbr || ''; badge.classList.toggle('long', String(L.abbr || '').length > 3); }
 }
 
 // ── the tapped name flies into the sheet's title
@@ -219,6 +282,7 @@ function _plsFlip(src, name) {
     }
     if (src && src.closest && src.closest('#player-link-backdrop')) src = null; // tapped from inside the sheet
     var r = orig.apply(this, arguments);
+    _plsHeadReset(league); // v7.133.0
     var lines = document.getElementById('player-lines');
     window._plsFbCur = null;
     if (lines) { if (league === 'mlb' && id) _plsLinesFill(id); else if (_plsFbOn(league)) _plsFbFill(name, id, league); else lines.innerHTML = ''; }
