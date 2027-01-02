@@ -1,5 +1,6 @@
 // Vercel Serverless Function — GET /api/espn?league=nfl|cfb|nba|wnba|cbb|mls|nwsl&mode=schedule&date=YYYYMMDD
 //                               GET /api/espn?league=...&mode=boxscore&eventId=<id>
+//                               GET /api/espn?league=cfb&mode=bracket[&season=<year the season began>]
 //                               GET /api/espn?mode=search&q=<name>[&debug=1]
 //                               GET /api/espn?league=nfl&mode=player&id=<athleteId>[&debug=1]
 //                               GET /api/espn?mode=bio&league=<mlb|nhl|nfl|cfb|nba|wnba|mls|nwsl>&id=<player id>&name=<name>
@@ -181,6 +182,15 @@ module.exports = async function handler(req, res) {
       res.status(200).json({ polls: polls });
       return;
     }
+    // v7.134.0: the College Football Playoff bracket (12 teams, four rounds)
+    if (mode === 'bracket' && league === 'cfb') {
+      const out = await _cfpBracket(path, req.query.season);
+      const live = out.games.some(function (g) { return g.state === 'in'; });
+      const done = !!(out.slots.final && out.slots.final.state === 'post');
+      res.setHeader('Cache-Control', live ? 's-maxage=20, stale-while-revalidate' : (done || out.prior) ? 's-maxage=21600, stale-while-revalidate=86400' : !out.games.length ? 's-maxage=1800, stale-while-revalidate=3600' : 's-maxage=300, stale-while-revalidate=600');
+      res.status(200).json(out);
+      return;
+    }
     // v7.115.0: the NBA standings page: each team's last five games, and a
     // season's play-in and playoff series (any year ESPN's scoreboard has)
     if (mode === 'last5' && league === 'nba') {
@@ -338,7 +348,7 @@ module.exports = async function handler(req, res) {
       res.status(200).json({ teams: teams });
       return;
     }
-    res.status(400).json({ error: 'Unknown mode — use schedule, boxscore, gamecast, pregame, team, standings, rankings, teams, or player' });
+    res.status(400).json({ error: 'Unknown mode — use schedule, boxscore, gamecast, pregame, team, standings, rankings, bracket, teams, or player' });
   } catch (err) {
     res.status(500).json({ error: league.toUpperCase() + ' lookup failed' });
   }
@@ -2456,6 +2466,145 @@ function summarizeTeamPage(parts, teamId, league) {
   });
   games.sort(function (a, b) { return String(a.date || '') < String(b.date || '') ? -1 : 1; });
   return { league: league, team: team, groups: groups, games: games, teamColors: parts[4] || {} };
+}
+
+// ── COLLEGE FOOTBALL PLAYOFF BRACKET (v7.134.0) ──────────────────────────
+// GET /api/espn?league=cfb&mode=bracket[&season=2026]
+// → { season, prior, games[], slots: { r1[4], qf[4], sf[2], final } }
+// The field is the committee's, so nothing here is worked out from records:
+// the bracket is read off ESPN's own playoff games (their note says which
+// round), and it only exists once the committee has set it in December.
+// Before then the season that just ended is sent instead (prior: true).
+// The bracket is fixed and never reseeds: 8/9 → 1, 5/12 → 4 on one side,
+// 7/10 → 2, 6/11 → 3 on the other. In a playoff game ESPN's rank is the seed;
+// a first-round away team's seed is read off its host's (5 hosts 12, …) in
+// case a low-ranked conference champion carries its poll rank instead.
+var _CFP_QUAD = { 1: 0, 8: 0, 9: 0, 4: 1, 5: 1, 12: 1, 2: 2, 7: 2, 10: 2, 3: 3, 6: 3, 11: 3 };
+function _cfpRound(h) {
+  h = String(h || '');
+  if (!/college football playoff|\bcfp\b/i.test(h)) return null;
+  if (/first.round/i.test(h)) return 'r1';
+  if (/quarter.?final/i.test(h)) return 'qf';
+  if (/semi.?final/i.test(h)) return 'sf';
+  if (/championship|title/i.test(h)) return 'final';
+  return null;
+}
+function _cfpBowl(round, h) {
+  if (round === 'r1') return 'First round';
+  if (round === 'final') return 'National Championship';
+  var m = /\b(Rose|Sugar|Orange|Cotton|Peach|Fiesta)\b/i.exec(String(h || ''));
+  if (m) return m[1].charAt(0).toUpperCase() + m[1].slice(1).toLowerCase() + ' Bowl';
+  return round === 'qf' ? 'Quarterfinal' : 'Semifinal';
+}
+function _cfpTeam(c, post) {
+  var t = (c && c.team) || {};
+  var name = t.displayName || null;
+  var tbd = !name || /^tbd$/i.test(name) || /^tbd$/i.test(t.abbreviation || '');
+  var r = c && c.curatedRank && Number(c.curatedRank.current);
+  var sc = c && c.score != null && c.score !== '' ? Number(typeof c.score === 'object' ? (c.score.value != null ? c.score.value : c.score.displayValue) : c.score) : null;
+  return {
+    id: tbd ? null : String(t.id || name), tbd: tbd,
+    name: tbd ? null : name, short: tbd ? null : (t.shortDisplayName || t.location || name), abbr: tbd ? null : (t.abbreviation || null),
+    color: tbd ? null : (t.color || null), alt: tbd ? null : (t.alternateColor || null),
+    rank: r && r >= 1 && r <= 25 ? r : null, seed: null,
+    score: isFinite(sc) ? sc : null, won: post ? (c && c.winner === true) : false
+  };
+}
+function _cfpGame(e) {
+  var parts = competitorsOf(e);
+  var note = (parts.comp.notes || []).filter(function (n) { return n && n.headline; })[0];
+  var round = _cfpRound(note && note.headline);
+  if (!round) return null;
+  var st = (e.status && e.status.type) || {};
+  var post = st.state === 'post';
+  var g = {
+    id: String(e.id), round: round, bowl: _cfpBowl(round, note.headline),
+    venue: (parts.comp.venue && parts.comp.venue.fullName) || null,
+    city: (parts.comp.venue && parts.comp.venue.address && parts.comp.venue.address.city) || null,
+    start: e.date || null, state: st.state || 'pre', detail: st.shortDetail || st.detail || null,
+    off: /postpon|cancel|delay|suspend/i.test(String(st.name || '') + ' ' + String(st.description || '')) ? (st.description || null) : null,
+    network: _eventNetwork(parts.comp),
+    home: _cfpTeam(parts.home, post), away: _cfpTeam(parts.away, post)
+  };
+  // a final with no winner flag: the higher score
+  if (post && !g.home.won && !g.away.won && g.home.score != null && g.away.score != null && g.home.score !== g.away.score) {
+    if (g.home.score > g.away.score) g.home.won = true; else g.away.won = true;
+  }
+  return g;
+}
+async function _cfpSeason(path, season) {
+  var base = 'https://site.api.espn.com/apis/site/v2/sports/' + path + '/scoreboard?';
+  var seen = {}, games = [];
+  var take = function (data) {
+    ((data && data.events) || []).forEach(function (e) {
+      var g = null;
+      try { g = _cfpGame(e); } catch (err) { g = null; }
+      if (g && !seen[g.id]) { seen[g.id] = 1; games.push(g); }
+    });
+  };
+  // every bowl is "week 1" of the postseason; if that one call has all eleven
+  // playoff games it is enough, otherwise read the bowl season a day at a time
+  take(await _tpGetJson(base + 'seasontype=3&week=1&dates=' + season + '&groups=80&limit=300'));
+  if (games.length < 11) {
+    var days = [], d = new Date(Date.UTC(season, 11, 16)), end = Date.UTC(season + 1, 0, 28);
+    for (; d.getTime() <= end; d = new Date(d.getTime() + 864e5)) days.push(d.toISOString().slice(0, 10).replace(/-/g, ''));
+    var all = await Promise.all(days.map(function (day) { return _tpGetJson(base + 'dates=' + day); }));
+    all.forEach(take);
+  }
+  return games;
+}
+function _cfpSlots(games) {
+  var by = { r1: [], qf: [], sf: [], final: [] };
+  games.forEach(function (g) { if (by[g.round]) by[g.round].push(g); });
+  Object.keys(by).forEach(function (k) { by[k].sort(function (a, b) { return Date.parse(a.start) - Date.parse(b.start); }); });
+  // seeds: the first round's hosts are 5-8 and their guests 12-9; the byes are 1-4
+  var seed = {};
+  by.r1.forEach(function (g) {
+    var h = g.home.rank, a = g.away.rank;
+    if (h >= 5 && h <= 8) { if (g.home.id) seed[g.home.id] = h; if (g.away.id) seed[g.away.id] = 17 - h; }
+    else if (a >= 9 && a <= 12) { if (g.away.id) seed[g.away.id] = a; if (g.home.id) seed[g.home.id] = 17 - a; }
+  });
+  by.qf.forEach(function (g) {
+    [g.home, g.away].forEach(function (t) { if (t.id && !seed[t.id] && t.rank >= 1 && t.rank <= 4) seed[t.id] = t.rank; });
+  });
+  // a playoff with no first round on the board yet (or a rank ESPN left off): the rank is the seed
+  games.forEach(function (g) {
+    [g.home, g.away].forEach(function (t) {
+      if (!t.id) return;
+      if (!seed[t.id] && t.rank >= 1 && t.rank <= 12) {
+        var taken = Object.keys(seed).some(function (k) { return seed[k] === t.rank; });
+        if (!taken) seed[t.id] = t.rank;
+      }
+    });
+  });
+  games.forEach(function (g) { [g.home, g.away].forEach(function (t) { if (t.id && seed[t.id]) t.seed = seed[t.id]; }); });
+  var quad = function (g) {
+    var q = null;
+    [g.home, g.away].forEach(function (t) { if (q == null && t.seed && _CFP_QUAD[t.seed] != null) q = _CFP_QUAD[t.seed]; });
+    return q;
+  };
+  var place = function (list, n, at) {
+    var out = [], left = [];
+    for (var i = 0; i < n; i++) out.push(null);
+    list.forEach(function (g) { var i = at(g); if (i != null && i >= 0 && i < n && !out[i]) out[i] = g; else left.push(g); });
+    left.forEach(function (g) { var i = out.indexOf(null); if (i !== -1) out[i] = g; });
+    return out;
+  };
+  var r1 = place(by.r1, 4, quad), qf = place(by.qf, 4, quad);
+  var sf = place(by.sf, 2, function (g) { var q = quad(g); return q == null ? null : Math.floor(q / 2); });
+  return { r1: r1, qf: qf, sf: sf, final: by.final[0] || null };
+}
+async function _cfpBracket(path, seasonParam) {
+  var now = new Date();
+  var cur = now.getUTCMonth() >= 7 ? now.getUTCFullYear() : now.getUTCFullYear() - 1;
+  var asked = Number(seasonParam);
+  var season = asked >= 2024 && asked <= cur ? asked : cur; // the 12-team playoff began with the 2024 season
+  var games = await _cfpSeason(path, season), prior = false;
+  if (!games.length && !(asked >= 2024) && season > 2024) {
+    var last = await _cfpSeason(path, season - 1);
+    if (last.length) { games = last; season = season - 1; prior = true; }
+  }
+  return { season: season, prior: prior, games: games, slots: _cfpSlots(games) };
 }
 
 // ── PLAYER SEARCH (v5.67.0) — GET /api/espn?mode=search&q=<name>

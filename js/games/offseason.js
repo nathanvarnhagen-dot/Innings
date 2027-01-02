@@ -861,7 +861,7 @@ function _hsRailOpts(sport, off) {
     });
   }
   var o = [['games', 'Games', HS_IC.games, function () { var sc = document.querySelector('#screen-games-picker .scroll-bare'); if (sc) { try { sc.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) { sc.scrollTop = 0; } } }]];
-  var third = { mlb: ['Standings', HS_IC.stand], nfl: ['Playoffs', HS_IC.cup], nba: ['Standings', HS_IC.stand], cbb: ['Top 25', HS_IC.list] }[sport];
+  var third = { mlb: ['Standings', HS_IC.stand], nfl: ['Playoffs', HS_IC.cup], nba: ['Standings', HS_IC.stand], cbb: ['Top 25', HS_IC.list], cfb: ['Bracket', HS_IC.cup] }[sport]; // v7.134.0: cfb
   if (third && typeof openPlayoffPicture === 'function') o.push(['table', third[0], third[1], function () { openPlayoffPicture(sport); }]);
   if (typeof openTeamPrefs === 'function') o.push(['teams', 'Teams', HS_IC.teams, function () { openTeamPrefs(sport); }]);
   if (typeof openInningsSearch === 'function') o.push(['players', 'Players', HS_IC.players, function () { openInningsSearch(); }]);

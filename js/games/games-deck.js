@@ -290,7 +290,7 @@
   // v7.110.0: the calendar — on baseball's offseason page the day bar is put away until you ask for it
   var IC_CAL = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><line x1="3.5" y1="10" x2="20.5" y2="10"/><line x1="8" y1="3" x2="8" y2="6.5"/><line x1="16" y1="3" x2="16" y2="6.5"/></svg>';
   var IC_TV = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="12" rx="2.5"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>';
-  var CUP = { mlb: 'Playoff picture', nfl: 'Playoff picture', nba: 'Standings', cbb: 'Top 25' };
+  var CUP = { mlb: 'Playoff picture', nfl: 'Playoff picture', nba: 'Standings', cbb: 'Top 25', cfb: 'Playoff bracket' }; // v7.134.0: cfb
   function renderHead(c) {
     var s = league(S.sport); if (!s) { headEl.innerHTML = ''; return; }
     headEl.dataset.lg = s.key;

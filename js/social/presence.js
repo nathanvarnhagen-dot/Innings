@@ -166,6 +166,18 @@
   // Next bigger build: add an entry at the TOP of WHATS_NEW.
   var WHATS_NEW = [
     {
+      id: 'v7.134.0', at: '2027-01-02T00:30:00-08:00',
+      title: 'The College Football Playoff bracket',
+      sub: 'Tap the trophy on the college football page. All twelve teams fit one screen.',
+      items: function () {
+        return [
+          { icon: 'trophy', title: 'Both halves meet in the middle', body: 'The first round runs in from the top and the bottom and ends at the National Championship.' },
+          { icon: 'palette', title: 'Every team in its colors', body: 'Seeds, scores and live games update on their own. Tap a bowl’s name to open the game.' },
+          { icon: 'history', title: 'Play it out', body: 'Tap a team in a game that hasn’t kicked off and it rides forward to your champion.' }
+        ];
+      }
+    },
+    {
       id: 'v7.133.0', at: '2026-12-28T22:40:00-08:00',
       title: 'Player cards in team colors',
       sub: 'Tap any player and the top of his card wears his team’s colors.',

@@ -1,5 +1,7 @@
 // ══ PLAYOFF PICTURE — MLB and NFL (see the trophy button in the Games
-// header, gated to both in _refreshPlayoffBtnVisibility). CFB is NOT
+// header, gated to both in _refreshPlayoffBtnVisibility). v7.134.0: college
+// football's trophy opens the real playoff bracket once the committee has
+// set it (js/games/cfp-bracket.js). An "if the season ended today" CFB picture is NOT
 // included: its seeding comes from the CFP Selection Committee's
 // rankings, not from computable win-loss standings the way MLB's and
 // NFL's do, and those rankings don't even exist yet this early in the
@@ -27,6 +29,7 @@ function openPlayoffPicture(sport) {
   // v7.90.0: the NBA gets its standings (js/games/nba-standings.js)
   if (sport === 'nba') { openNbaStandings(); return; }
   if (sport === 'cbb') { openCbbRankings(); return; } // v7.91.0: the Top 25 (js/games/college-hoops.js)
+  if (sport === 'cfb' && typeof openCfpBracket === 'function') { openCfpBracket(); return; } // v7.134.0: the playoff bracket (js/games/cfp-bracket.js)
   window._ppSport = (sport === 'nfl') ? 'nfl' : 'mlb';
   if (typeof ptopPlayoff === 'function') ptopPlayoff(window._ppSport); // v7.130.0: the top's league line + trophy
   window._ppData = null;

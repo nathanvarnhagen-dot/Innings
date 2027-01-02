@@ -316,7 +316,7 @@ window._gamesSport = 'mlb';
 function _refreshPlayoffBtnVisibility() {
   var btn = document.getElementById('games-playoff-btn');
   // v7.91.0: college basketball's trophy opens the Top 25
-  if (btn) btn.style.display = (window._gamesSport === 'mlb' || window._gamesSport === 'nfl' || window._gamesSport === 'nba' || window._gamesSport === 'cbb') ? 'flex' : 'none';
+  if (btn) btn.style.display = (window._gamesSport === 'mlb' || window._gamesSport === 'nfl' || window._gamesSport === 'nba' || window._gamesSport === 'cbb' || window._gamesSport === 'cfb') ? 'flex' : 'none';
   var teamsBtn = document.getElementById('games-teams-btn');
   if (teamsBtn) teamsBtn.style.display = 'flex';
 }
